@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Langkah Hafidz</title>
+<meta name="theme-color" content="#0F5D4E">
+<meta name="description" content="Hafal Juz 30, 20 menit sehari.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/ikon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Langkah Hafidz">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Splash -->
+  <section class="layar" id="splash" data-aktif>
+    <div class="pola"></div>
+    <div class="splash-isi">
+      <img src="img/ikon.svg" alt="" class="ikon-splash">
+      <h1>Langkah Hafidz</h1>
+      <p>Hafal Juz 30, 20 menit sehari</p>
+    </div>
+    <p class="splash-kaki">Bismillah</p>
+  </section>
+
+  <!-- Onboarding: pilih mode -->
+  <section class="layar" id="onboarding">
+    <div class="pola"></div>
+    <div class="isi">
+      <img src="img/ikon.svg" alt="" class="ikon-kecil">
+      <h1 class="judul-besar">Assalamu'alaikum!</h1>
+      <p class="sub">Siapa yang mau menghafal Juz 30?</p>
+      <button class="kartu-mode" data-mode="dewasa" aria-pressed="true">
+        <span class="cek">✓</span>
+        <img src="img/ilustrasi-dewasa.jpg" alt="">
+        <strong>Saya (Dewasa)</strong>
+        <span>Huruf besar, tampilan tenang</span>
+      </button>
+      <button class="kartu-mode" data-mode="anak" aria-pressed="false">
+        <span class="cek">✓</span>
+        <span class="lencana-kunci">🔒 Paket Keluarga</span>
+        <img src="img/ilustrasi-anak.jpg" alt="">
+        <strong>Anak Saya</strong>
+        <span>Ditemani Nuri, ada bintang &amp; hadiah</span>
+      </button>
+      <p class="catatan">Bisa tambah profil keluarga nanti</p>
+    </div>
+    <div class="bawah">
+      <button class="tombol" id="btn-lanjut-mode">Lanjut</button>
+      <div class="titik"><i class="on"></i><i></i><i></i></div>
+    </div>
+  </section>
+
+  <!-- Login: nomor WA / email -->
+  <section class="layar" id="login">
+    <div class="pola"></div>
+    <div class="isi tengah">
+      <div class="lingkar-ikon">
+        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#D4A24C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg>
+      </div>
+      <h1 class="judul">Masuk ke Langkah Hafidz</h1>
+      <p class="sub">Tulis nomor WhatsApp atau email yang Anda pakai saat membeli.</p>
+      <form id="form-login" novalidate>
+        <label class="label" for="ident">Nomor WhatsApp atau email</label>
+        <input id="ident" class="input" inputmode="email" autocomplete="username" placeholder="Contoh: 0812 3456 7890" required>
+        <p class="pesan-error" id="err-login" role="alert"></p>
+        <button class="tombol" id="btn-kirim" type="submit">Kirim Kode</button>
+      </form>
+      <p class="aman"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#D4A24C" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg> Cukup sekali. Selanjutnya aplikasi langsung terbuka.</p>
+      <p class="catatan" id="link-beli-wrap">Belum punya akses? <a id="link-beli" href="#" target="_blank" rel="noopener">Lihat paketnya</a></p>
+    </div>
+  </section>
+
+  <!-- OTP -->
+  <section class="layar" id="otp">
+    <div class="pola"></div>
+    <div class="isi tengah otp-atas">
+      <button class="kembali" id="btn-ganti" aria-label="Ganti nomor">‹ Ganti</button>
+      <div class="lingkar-ikon">
+        <svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#D4A24C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="8.5" r="4.5"/><path d="M12.3 11.7L4 20v-3h-2v-2h2.5l1-1h2v-2"/><circle cx="16.5" cy="7.5" r="1.2"/></svg>
+      </div>
+      <h1 class="judul">Masukkan Kode Akses</h1>
+      <p class="sub" id="otp-tujuan">Kode 6 angka sudah kami kirim.</p>
+      <div class="kotak-otp" id="kotak-otp" aria-label="Kode 6 angka">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <input id="otp-input" class="otp-tersembunyi" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Kode akses">
+      <p class="pesan-error" id="err-otp" role="alert"></p>
+      <button class="link-ulang" id="btn-ulang" disabled>Kirim ulang kode (01:00)</button>
+    </div>
+    <div class="otp-bawah">
+      <button class="tombol" id="btn-masuk" disabled>Masuk</button>
+      <p class="aman"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#D4A24C" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg> Cukup sekali. Selanjutnya aplikasi langsung terbuka.</p>
+      <div class="keypad" id="keypad">
+        <button>1</button><button>2</button><button>3</button>
+        <button>4</button><button>5</button><button>6</button>
+        <button>7</button><button>8</button><button>9</button>
+        <span></span><button>0</button><button data-hapus aria-label="Hapus">⌫</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Beranda dewasa -->
+  <section class="layar" id="beranda">
+    <header class="kepala">
+      <div class="pola pola-terang"></div>
+      <p class="salam">Assalamu'alaikum,</p>
+      <h1 id="nama-anggota">Sahabat</h1>
+      <p class="tanggal" id="tanggal-hari-ini"></p>
+    </header>
+    <div class="konten">
+      <div class="kartu-sholat">
+        <svg viewBox="0 0 48 40" width="54" height="46" fill="none" stroke="#D4A24C" stroke-width="2" stroke-linejoin="round"><path d="M14 38V22c0-6 10-8 10-14 0 6 10 8 10 14v16M4 38V16l3-4 3 4v22M38 38V16l3-4 3 4v22M2 38h44M20 38v-7a4 4 0 018 0v7"/></svg>
+        <div><strong>Jadwal sholat</strong><span>Disiapkan di tahap berikutnya</span></div>
+      </div>
+      <div class="kartu">
+        <h2>Sesi Hari Ini · 20 menit</h2>
+        <p>Hafalan pertama: An-Nas ayat 1–3</p>
+        <button class="tombol" disabled>▶ Mulai Sesi <small>(segera)</small></button>
+      </div>
+      <div class="kartu">
+        <h3>Muraja'ah wajib hari ini</h3>
+        <p class="redup">Muncul setelah hafalan pertama selesai.</p>
+      </div>
+      <div class="dua-kolom">
+        <div class="kartu tengah-isi">
+          <div class="cincin" style="--p:0"><span>0%</span></div>
+          <p class="redup">Juz 30 · 0 dari 37 surat</p>
+        </div>
+        <div class="kartu tengah-isi">
+          <div class="api">🔥</div>
+          <p><strong>0 hari beruntun</strong></p>
+        </div>
+      </div>
+    </div>
+    <nav class="nav-bawah" id="nav">
+      <button class="on" data-tab="beranda"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Beranda</button>
+      <button data-tab="hafalan"><svg viewBox="0 0 24 24"><path d="M2 5c4-1 7 0 10 2 3-2 6-3 10-2v14c-4-1-7 0-10 2-3-2-6-3-10-2zM12 7v14"/></svg>Hafalan</button>
+      <button data-tab="setor"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg>Setor</button>
+      <button data-tab="mushaf"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 7l3 3-3 3-3-3z"/></svg>Mushaf</button>
+      <button data-tab="lainnya"><svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/></svg>Lainnya</button>
+    </nav>
+  </section>
+
+  <!-- Lainnya -->
+  <section class="layar" id="lainnya">
+    <header class="kepala kepala-pendek"><div class="pola pola-terang"></div><h1>Lainnya</h1></header>
+    <div class="konten">
+      <div class="kartu">
+        <h3>Akun saya</h3>
+        <p id="akun-info" class="redup"></p>
+      </div>
+      <div class="kartu">
+        <h3>Paket saya</h3>
+        <ul class="daftar-paket" id="daftar-paket"></ul>
+      </div>
+      <button class="tombol tombol-garis" id="btn-keluar">Keluar dari aplikasi</button>
+      <p class="catatan">Langkah Hafidz · versi demo</p>
+    </div>
+    <nav class="nav-bawah"></nav>
+  </section>
+
+  <!-- Halaman yang belum dibangun -->
+  <section class="layar" id="segera">
+    <header class="kepala kepala-pendek"><div class="pola pola-terang"></div><h1 id="segera-judul">Hafalan</h1></header>
+    <div class="konten"><div class="kartu"><h3>Sedang disiapkan</h3><p class="redup">Bagian ini dibangun di tahap berikutnya, insya Allah.</p></div></div>
+    <nav class="nav-bawah"></nav>
+  </section>
+
+  <!-- Lembar: Mode Anak terkunci -->
+  <div class="lembar-latar" id="lembar-anak" hidden>
+    <div class="lembar" role="dialog" aria-labelledby="lembar-judul">
+      <img src="img/ilustrasi-anak.jpg" alt="">
+      <h2 id="lembar-judul">Mode Anak ada di Paket Keluarga</h2>
+      <p>Anak menghafal ditemani Nuri, dan Ayah/Bunda bisa melihat perkembangan hafalannya. Tambah <strong>Rp45.000</strong> saja.</p>
+      <a class="tombol" id="link-keluarga" href="#" target="_blank" rel="noopener">Lihat Paket Keluarga</a>
+      <button class="tombol tombol-garis" id="btn-pakai-dewasa">Pakai Mode Dewasa dulu</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

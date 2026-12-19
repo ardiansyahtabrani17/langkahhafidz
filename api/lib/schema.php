@@ -1,0 +1,110 @@
+<?php
+// Migrasi otomatis: dijalankan saat koneksi DB pertama. Aman dijalankan berulang.
+const LH_SCHEMA_VERSION = 1;
+
+function lh_migrate(PDO $pdo): void {
+  $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
+    k VARCHAR(64) NOT NULL PRIMARY KEY,
+    v TEXT NULL,
+    updated_at DATETIME NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+  $ver = (int) ($pdo->query("SELECT v FROM settings WHERE k = 'schema_version'")->fetchColumn() ?: 0);
+  if ($ver >= LH_SCHEMA_VERSION) return;
+
+  $steps = [
+    1 => [
+      "CREATE TABLE IF NOT EXISTS members (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(120) NOT NULL DEFAULT '',
+        phone VARCHAR(20) NULL,
+        email VARCHAR(190) NULL,
+        plan_main TINYINT(1) NOT NULL DEFAULT 0,
+        plan_juz29 TINYINT(1) NOT NULL DEFAULT 0,
+        plan_family TINYINT(1) NOT NULL DEFAULT 0,
+        mode ENUM('dewasa','anak') NOT NULL DEFAULT 'dewasa',
+        status ENUM('active','blocked') NOT NULL DEFAULT 'active',
+        source VARCHAR(30) NOT NULL DEFAULT 'manual',
+        note VARCHAR(255) NULL,
+        created_at DATETIME NOT NULL,
+        updated_at DATETIME NOT NULL,
+        last_login_at DATETIME NULL,
+        UNIQUE KEY uq_phone (phone),
+        UNIQUE KEY uq_email (email)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+      "CREATE TABLE IF NOT EXISTS profiles (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        member_id INT UNSIGNED NOT NULL,
+        kind ENUM('dewasa','anak') NOT NULL,
+        name VARCHAR(80) NOT NULL,
+        avatar VARCHAR(40) NULL,
+        created_at DATETIME NOT NULL,
+        KEY ix_member (member_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+      "CREATE TABLE IF NOT EXISTS orders (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        member_id INT UNSIGNED NULL,
+        provider VARCHAR(20) NOT NULL DEFAULT 'scalev',
+        external_id VARCHAR(80) NOT NULL,
+        product VARCHAR(30) NOT NULL,
+        amount INT NOT NULL DEFAULT 0,
+        status VARCHAR(20) NOT NULL,
+        payload MEDIUMTEXT NULL,
+        created_at DATETIME NOT NULL,
+        UNIQUE KEY uq_ext (provider, external_id, product)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+      "CREATE TABLE IF NOT EXISTS otp_codes (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        member_id INT UNSIGNED NULL,
+        admin_email VARCHAR(190) NULL,
+        purpose ENUM('member','admin') NOT NULL DEFAULT 'member',
+        identifier VARCHAR(190) NOT NULL,
+        code_hash CHAR(64) NOT NULL,
+        channels VARCHAR(60) NOT NULL DEFAULT '',
+        attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        expires_at DATETIME NOT NULL,
+        used_at DATETIME NULL,
+        ip VARCHAR(45) NULL,
+        created_at DATETIME NOT NULL,
+        KEY ix_ident (identifier, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+      "CREATE TABLE IF NOT EXISTS sessions (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        member_id INT UNSIGNED NULL,
+        admin_email VARCHAR(190) NULL,
+        token_hash CHAR(64) NOT NULL,
+        is_admin TINYINT(1) NOT NULL DEFAULT 0,
+        user_agent VARCHAR(255) NULL,
+        ip VARCHAR(45) NULL,
+        created_at DATETIME NOT NULL,
+        last_seen_at DATETIME NOT NULL,
+        expires_at DATETIME NOT NULL,
+        UNIQUE KEY uq_token (token_hash),
+        KEY ix_member (member_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+      "CREATE TABLE IF NOT EXISTS message_log (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        channel ENUM('wa','email') NOT NULL,
+        provider VARCHAR(20) NOT NULL,
+        target VARCHAR(190) NOT NULL,
+        purpose VARCHAR(30) NOT NULL,
+        ok TINYINT(1) NOT NULL,
+        error VARCHAR(500) NULL,
+        created_at DATETIME NOT NULL,
+        KEY ix_created (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+      "CREATE TABLE IF NOT EXISTS rate_hits (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        bucket VARCHAR(120) NOT NULL,
+        created_at DATETIME NOT NULL,
+        KEY ix_bucket (bucket, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ],
+  ];
+  foreach ($steps as $v => $sqls) {
+    if ($v <= $ver) continue;
+    foreach ($sqls as $sql) $pdo->exec($sql);
+    $st = $pdo->prepare("INSERT INTO settings (k, v, updated_at) VALUES ('schema_version', ?, NOW()) ON DUPLICATE KEY UPDATE v = VALUES(v), updated_at = NOW()");
+    $st->execute([(string) $v]);
+  }
+}

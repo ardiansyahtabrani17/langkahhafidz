@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Panel Admin · Langkah Hafidz</title>
+<link rel="icon" href="../app/img/ikon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--hijau:#0F5D4E;--emas:#D4A24C;--krem:#FBF7EF;--mint:#E6F2EC;--garis:#E3DCCB;--tinta:#1F2A2E;--redup:#667276;--jingga:#E8833A}
+*{box-sizing:border-box}body{margin:0;background:var(--krem);color:var(--tinta);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
+button,input,select,textarea{font:inherit}
+.atas{background:var(--hijau);color:#fff;display:flex;align-items:center;gap:14px;padding:12px 24px}
+.atas img{width:36px;height:36px;border-radius:9px}.atas b{font-size:18px}.atas .kanan{margin-left:auto;display:flex;gap:12px;align-items:center;font-size:14px}
+.atas button{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+.tab{display:flex;gap:4px;padding:0 24px;background:#fff;border-bottom:1px solid var(--garis);overflow-x:auto}
+.tab button{border:0;background:none;padding:14px 16px;cursor:pointer;font-weight:600;color:var(--redup);border-bottom:3px solid transparent;white-space:nowrap}
+.tab button.on{color:var(--hijau);border-color:var(--hijau)}
+main{max-width:1100px;margin:0 auto;padding:24px}
+.panel{display:none}.panel.on{display:block}
+.kartu{background:#fff;border:1px solid var(--garis);border-radius:14px;padding:20px;margin-bottom:18px}
+.kartu h2{margin:0 0 14px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.angka{background:var(--mint);border-radius:12px;padding:14px 16px}.angka b{display:block;font-size:28px;color:var(--hijau)}.angka span{color:var(--redup);font-size:13px}
+.status{display:flex;gap:10px;flex-wrap:wrap}.pil{padding:4px 12px;border-radius:99px;font-size:13px;font-weight:700}
+.ya{background:#D3EEDF;color:#1D6E49}.tidak{background:#F6E7CF;color:#8A5A12}.mati{background:#F3D9D3;color:#9B3B23}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #EFE9DC;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--redup)}
+tr.klik{cursor:pointer}tr.klik:hover{background:#FAF6EC}
+.baris{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+input,select,textarea{border:1.5px solid var(--garis);border-radius:10px;padding:10px 12px;background:#fff;width:100%}
+input:focus,select:focus{outline:2px solid var(--hijau);border-color:transparent}
+.baris input{flex:1;min-width:200px}
+.tombol{background:var(--hijau);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;white-space:nowrap}
+.tombol.garis{background:#fff;color:var(--hijau);border:1.5px solid var(--hijau)}
+.tombol:disabled{opacity:.5}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}.form .penuh{grid-column:1/-1}
+label{display:block;font-weight:700;font-size:13px;margin-bottom:4px}.bantu{color:var(--redup);font-size:12.5px;margin-top:4px}
+.centang{display:flex;gap:18px;flex-wrap:wrap}.centang label{display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px}.centang input{width:auto}
+.masuk{max-width:400px;margin:10vh auto;padding:0 20px;text-align:center}
+.masuk img{width:72px;border-radius:16px}.masuk h1{color:var(--hijau);margin:14px 0 4px}
+.masuk form{text-align:left;margin-top:20px}.masuk .tombol{width:100%;margin-top:12px;padding:12px}
+.err{color:#B4531B;min-height:22px;margin-top:8px}
+.modal{position:fixed;inset:0;background:rgba(31,42,46,.45);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:10;overflow:auto}
+.modal[hidden]{display:none}.modal .kartu{width:100%;max-width:640px}
+.kaki{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.redup{color:var(--redup)}.kecil{font-size:13px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}.toast.on{opacity:1}
+h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
+@media(max-width:640px){.form{grid-template-columns:1fr}main{padding:16px}.sembunyi-hp{display:none}}
+</style>
+</head>
+<body>
+
+<div id="layar-masuk" class="masuk" hidden>
+  <img src="../app/img/ikon.svg" alt="">
+  <h1>Panel Admin</h1>
+  <p class="redup">Langkah Hafidz</p>
+  <form id="f-email">
+    <label for="a-email">Email admin</label>
+    <input id="a-email" type="email" autocomplete="username" required>
+    <button class="tombol">Kirim kode ke email</button>
+  </form>
+  <form id="f-kode" hidden>
+    <p class="redup kecil" id="info-kode"></p>
+    <label for="a-kode">Kode 6 angka</label>
+    <input id="a-kode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+    <button class="tombol">Masuk</button>
+    <button type="button" class="tombol garis" id="a-ganti">Ganti email</button>
+  </form>
+  <p class="err" id="a-err"></p>
+</div>
+
+<div id="layar-panel" hidden>
+  <div class="atas"><img src="../app/img/ikon.svg" alt=""><b>Langkah Hafidz · Admin</b>
+    <div class="kanan"><span id="admin-email" class="sembunyi-hp"></span><button id="keluar">Keluar</button></div></div>
+  <nav class="tab" id="tab">
+    <button data-p="ringkasan" class="on">Ringkasan</button><button data-p="anggota">Anggota</button>
+    <button data-p="pengaturan">Pengaturan</button><button data-p="log">Log Pesan</button>
+  </nav>
+  <main>
+    <section class="panel on" id="p-ringkasan">
+      <div class="kartu"><h2>Anggota</h2><div class="grid" id="angka"></div></div>
+      <div class="kartu"><h2>Saluran kode masuk</h2><div class="status" id="status-kanal"></div>
+        <p class="redup kecil" style="margin-bottom:0">Kode selalu dikirim ke email anggota (kalau ada). WhatsApp memakai Meta dulu, lalu Fonnte bila Meta gagal (mode Otomatis).</p></div>
+    </section>
+
+    <section class="panel" id="p-anggota">
+      <div class="kartu">
+        <div class="baris"><input id="cari" placeholder="Cari nama, nomor WA, atau email"><button class="tombol" id="tambah">+ Tambah anggota</button></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Nama</th><th>WhatsApp</th><th class="sembunyi-hp">Email</th><th>Paket</th><th class="sembunyi-hp">Terakhir masuk</th></tr></thead><tbody id="tabel"></tbody></table></div>
+        <div class="baris" style="margin:14px 0 0"><span class="redup kecil" id="info-hal"></span><span style="flex:1"></span>
+          <button class="tombol garis" id="hal-mundur">‹</button><button class="tombol garis" id="hal-maju">›</button></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-pengaturan">
+      <form class="kartu" id="f-set">
+        <h2>WhatsApp</h2>
+        <div class="form">
+          <div class="penuh"><label for="s-wa_mode">Cara kirim kode lewat WhatsApp</label>
+            <select id="s-wa_mode" name="wa_mode"><option value="auto">Otomatis: Meta dulu, cadangan Fonnte</option><option value="meta">Hanya Meta (resmi)</option><option value="fonnte">Hanya Fonnte</option></select></div>
+        </div>
+        <h3>Meta WhatsApp Cloud API (resmi)</h3>
+        <div class="form">
+          <div class="penuh"><label for="s-meta_wa_token">Token akses permanen (System User)</label><input id="s-meta_wa_token" name="meta_wa_token" autocomplete="off" placeholder="Tempel token di sini"></div>
+          <div><label for="s-meta_wa_phone_id">Phone Number ID</label><input id="s-meta_wa_phone_id" name="meta_wa_phone_id"></div>
+          <div><label for="s-meta_wa_template">Nama template Authentication</label><input id="s-meta_wa_template" name="meta_wa_template" placeholder="kode_masuk"></div>
+          <div><label for="s-meta_wa_lang">Bahasa template</label><input id="s-meta_wa_lang" name="meta_wa_lang" placeholder="id"></div>
+        </div>
+        <h3>Fonnte</h3>
+        <div class="form"><div class="penuh"><label for="s-fonnte_token">Token perangkat Fonnte</label><input id="s-fonnte_token" name="fonnte_token" autocomplete="off" placeholder="Tempel token di sini"></div></div>
+
+        <h2 style="margin-top:26px">Email</h2>
+        <div class="form">
+          <div><label for="s-mail_from">Alamat pengirim</label><input id="s-mail_from" name="mail_from"></div>
+          <div><label for="s-mail_from_name">Nama pengirim</label><input id="s-mail_from_name" name="mail_from_name"></div>
+          <div><label for="s-smtp_host">Server SMTP</label><input id="s-smtp_host" name="smtp_host"></div>
+          <div><label for="s-smtp_port">Port</label><input id="s-smtp_port" name="smtp_port" inputmode="numeric"></div>
+          <div><label for="s-smtp_user">Username SMTP</label><input id="s-smtp_user" name="smtp_user"></div>
+          <div><label for="s-smtp_pass">Password email</label><input id="s-smtp_pass" name="smtp_pass" type="password" autocomplete="new-password" placeholder="Kosongkan = pakai mail() server">
+            <div class="bantu">Kalau kosong, email dikirim lewat fungsi mail() bawaan hosting.</div></div>
+        </div>
+
+        <h2 style="margin-top:26px">Scalev</h2>
+        <div class="form"><div class="penuh"><label for="s-scalev_webhook_secret">Webhook secret</label><input id="s-scalev_webhook_secret" name="scalev_webhook_secret" autocomplete="off">
+          <div class="bantu">Dipakai di Tahap 5 untuk mengaktifkan akses otomatis setelah pembeli membayar.</div></div></div>
+
+        <p class="redup kecil">Token & password disimpan terenkripsi. Setelah disimpan, hanya 4 karakter terakhir yang tampil. Biarkan apa adanya kalau tidak ingin mengubah.</p>
+        <div class="kaki"><button class="tombol">Simpan pengaturan</button></div>
+      </form>
+      <div class="kartu"><h2>Kirim percobaan</h2>
+        <div class="baris"><input id="t-wa" placeholder="Nomor WA tujuan, mis. 0812…"><button class="tombol garis" id="b-t-wa">Tes WhatsApp</button></div>
+        <div class="baris"><input id="t-email" placeholder="Email tujuan"><button class="tombol garis" id="b-t-email">Tes email</button></div>
+        <p class="redup kecil" id="hasil-tes" style="margin:0"></p>
+      </div>
+    </section>
+
+    <section class="panel" id="p-log">
+      <div class="kartu"><h2>100 pesan terakhir</h2><div style="overflow-x:auto"><table><thead><tr><th>Waktu</th><th>Saluran</th><th>Tujuan</th><th>Untuk</th><th>Hasil</th></tr></thead><tbody id="tabel-log"></tbody></table></div></div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <form class="kartu" id="f-anggota">
+    <h2 id="m-judul">Anggota</h2>
+    <input type="hidden" name="id">
+    <div class="form">
+      <div class="penuh"><label>Nama</label><input name="name"></div>
+      <div><label>Nomor WhatsApp</label><input name="phone" inputmode="tel" placeholder="0812…"></div>
+      <div><label>Email</label><input name="email" type="email"></div>
+      <div class="penuh"><label>Paket</label><div class="centang">
+        <label><input type="checkbox" name="plan_main"> Hafalan Juz 30</label>
+        <label><input type="checkbox" name="plan_juz29"> Juz 1–29</label>
+        <label><input type="checkbox" name="plan_family"> Paket Keluarga</label></div></div>
+      <div><label>Status</label><select name="status"><option value="active">Aktif</option><option value="blocked">Diblokir</option></select></div>
+      <div><label>Catatan</label><input name="note"></div>
+    </div>
+    <p class="redup kecil" id="m-info"></p>
+    <p class="err" id="m-err"></p>
+    <div class="kaki"><button type="button" class="tombol garis" id="m-keluarkan" hidden>Keluarkan dari semua HP</button><span style="flex:1"></span>
+      <button type="button" class="tombol garis" id="m-batal">Batal</button><button class="tombol">Simpan</button></div>
+  </form>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const API = '../api/index.php?r=';
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function api(r, data) {
+    const o = { credentials: 'same-origin', headers: { 'X-LH': '1' } };
+    if (data !== undefined) { o.method = 'POST'; o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(data); }
+    try { const res = await fetch(API + r, o); const j = await res.json(); j.status = res.status; if (res.status === 401 && r !== 'admin/me') tampilMasuk(); return j; }
+    catch { return { ok: false, error: 'Tidak terhubung ke server.' }; }
+  }
+  let tt; const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2500); };
+  const hp = p => p ? '0' + String(p).slice(2) : '';
+  const tgl = d => d ? new Date(d.replace(' ', 'T') + '+07:00').toLocaleString('id-ID', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+
+  // ---- Masuk ----
+  function tampilMasuk() { $('#layar-panel').hidden = true; $('#layar-masuk').hidden = false; }
+  let emailAdmin = '';
+  $('#f-email').onsubmit = async e => {
+    e.preventDefault(); emailAdmin = $('#a-email').value.trim(); $('#a-err').textContent = '';
+    const r = await api('admin/auth/request', { email: emailAdmin });
+    if (!r.ok) { $('#a-err').textContent = r.error; return; }
+    $('#f-email').hidden = true; $('#f-kode').hidden = false; $('#info-kode').textContent = r.message; $('#a-kode').focus();
+  };
+  $('#a-ganti').onclick = () => { $('#f-email').hidden = false; $('#f-kode').hidden = true; };
+  $('#f-kode').onsubmit = async e => {
+    e.preventDefault();
+    const r = await api('admin/auth/verify', { email: emailAdmin, code: $('#a-kode').value });
+    if (!r.ok) { $('#a-err').textContent = r.error; return; }
+    mulai();
+  };
+  $('#keluar').onclick = async () => { await api('admin/logout', {}); location.reload(); };
+
+  // ---- Tab ----
+  $('#tab').onclick = e => { const b = e.target.closest('button'); if (!b) return; buka(b.dataset.p); };
+  function buka(p) {
+    $$('#tab button').forEach(x => x.classList.toggle('on', x.dataset.p === p));
+    $$('.panel').forEach(x => x.classList.toggle('on', x.id === 'p-' + p));
+    ({ ringkasan: muatRingkasan, anggota: muatAnggota, pengaturan: muatSetelan, log: muatLog })[p]();
+  }
+
+  async function muatRingkasan() {
+    const r = await api('admin/stats'); if (!r.ok) return;
+    const s = r.stats, label = { members: 'Total anggota', juz30: 'Paket Juz 30', juz1_29: 'Upgrade Juz 1–29', keluarga: 'Paket Keluarga', login_7d: 'Masuk 7 hari terakhir', never_login: 'Belum pernah masuk', msg_fail_24h: 'Pesan gagal 24 jam' };
+    $('#angka').innerHTML = Object.entries(label).map(([k, l]) => `<div class="angka"><b>${s[k]}</b><span>${l}</span></div>`).join('');
+    const pil = (on, t) => `<span class="pil ${on ? 'ya' : 'tidak'}">${on ? '✓' : '○'} ${t}</span>`;
+    $('#status-kanal').innerHTML = pil(true, 'Email') + pil(r.email_smtp, 'SMTP') + pil(r.wa.meta, 'WA Meta') + pil(r.wa.fonnte, 'WA Fonnte')
+      + `<span class="pil ya">Mode WA: ${({ auto: 'Otomatis', meta: 'Meta', fonnte: 'Fonnte' })[r.wa.mode] || r.wa.mode}</span>`;
+  }
+
+  // ---- Anggota ----
+  let hal = 1, cariT, dataAnggota = [];
+  $('#cari').oninput = () => { clearTimeout(cariT); cariT = setTimeout(() => { hal = 1; muatAnggota(); }, 300); };
+  $('#hal-mundur').onclick = () => { if (hal > 1) { hal--; muatAnggota(); } };
+  $('#hal-maju').onclick = () => { hal++; muatAnggota(); };
+  async function muatAnggota() {
+    const r = await api('admin/members&q=' + encodeURIComponent($('#cari').value) + '&page=' + hal); if (!r.ok) return;
+    if (!r.members.length && hal > 1) { hal--; return; }
+    dataAnggota = r.members;
+    const paket = m => [m.plan_main == 1 && 'Juz 30', m.plan_juz29 == 1 && 'Juz 1–29', m.plan_family == 1 && 'Keluarga'].filter(Boolean).join(' · ') || '<span class="redup">—</span>';
+    $('#tabel').innerHTML = r.members.map(m => `<tr class="klik" data-id="${m.id}"><td>${m.id}</td><td>${esc(m.name) || '<span class="redup">(tanpa nama)</span>'}${m.status === 'blocked' ? ' <span class="pil mati">Diblokir</span>' : ''}</td>
+      <td>${esc(hp(m.phone))}</td><td class="sembunyi-hp">${esc(m.email)}</td><td>${paket(m)}</td><td class="sembunyi-hp">${tgl(m.last_login_at)}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="redup">Belum ada anggota.</td></tr>';
+    $('#info-hal').textContent = `${r.total} anggota · halaman ${r.page} dari ${Math.max(1, Math.ceil(r.total / r.per))}`;
+  }
+  $('#tabel').onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) bukaModal(dataAnggota.find(m => m.id == tr.dataset.id)); };
+  $('#tambah').onclick = () => bukaModal(null);
+  const f = $('#f-anggota');
+  function bukaModal(m) {
+    f.reset(); $('#m-err').textContent = '';
+    $('#m-judul').textContent = m ? 'Ubah anggota #' + m.id : 'Tambah anggota';
+    f.id.value = m ? m.id : '';
+    if (m) {
+      f.name.value = m.name || ''; f.phone.value = hp(m.phone); f.email.value = m.email || ''; f.note.value = m.note || '';
+      f.plan_main.checked = m.plan_main == 1; f.plan_juz29.checked = m.plan_juz29 == 1; f.plan_family.checked = m.plan_family == 1; f.status.value = m.status;
+      $('#m-info').textContent = `Sumber: ${m.source} · dibuat ${tgl(m.created_at)} · terakhir masuk ${tgl(m.last_login_at)}`;
+    } else { f.plan_main.checked = true; $('#m-info').textContent = ''; }
+    $('#m-keluarkan').hidden = !m;
+    $('#modal').hidden = false; f.name.focus();
+  }
+  $('#m-batal').onclick = () => $('#modal').hidden = true;
+  $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').hidden = true; };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const d = { id: +f.id.value || 0, name: f.name.value, phone: f.phone.value, email: f.email.value, plan_main: f.plan_main.checked, plan_juz29: f.plan_juz29.checked, plan_family: f.plan_family.checked, status: f.status.value, note: f.note.value };
+    const r = await api('admin/members/save', d);
+    if (!r.ok) { $('#m-err').textContent = r.error; return; }
+    $('#modal').hidden = true; toast('Tersimpan'); muatAnggota();
+  };
+  $('#m-keluarkan').onclick = async () => {
+    if (!confirm('Keluarkan anggota ini dari semua HP? Dia perlu kode lagi untuk masuk.')) return;
+    const r = await api('admin/members/logout_all', { id: +f.id.value }); if (r.ok) toast('Sudah dikeluarkan dari semua HP');
+  };
+
+  // ---- Pengaturan ----
+  async function muatSetelan() {
+    const r = await api('admin/settings'); if (!r.ok) return;
+    for (const [k, v] of Object.entries(r.settings)) { const el = $('#s-' + k); if (el) el.value = v; }
+    $('#s-wa_mode').value = r.settings.wa_mode || 'auto';
+  }
+  $('#f-set').onsubmit = async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target).entries());
+    const r = await api('admin/settings', d);
+    toast(r.ok ? 'Pengaturan tersimpan' : r.error); if (r.ok) muatSetelan();
+  };
+  $('#b-t-wa').onclick = async () => { $('#hasil-tes').textContent = 'Mengirim…'; const r = await api('admin/test/wa', { phone: $('#t-wa').value });
+    $('#hasil-tes').textContent = r.ok ? `WhatsApp terkirim lewat ${r.provider}. Isi pesan: kode contoh 123456.` : 'Gagal: ' + (r.error || ''); };
+  $('#b-t-email').onclick = async () => { $('#hasil-tes').textContent = 'Mengirim…'; const r = await api('admin/test/email', { email: $('#t-email').value });
+    $('#hasil-tes').textContent = r.ok ? 'Email terkirim. Cek kotak masuk (dan folder spam).' : 'Gagal: ' + (r.error || ''); };
+
+  // ---- Log ----
+  async function muatLog() {
+    const r = await api('admin/logs'); if (!r.ok) return;
+    const untuk = { otp: 'Kode masuk', admin: 'Kode admin', test: 'Tes' };
+    $('#tabel-log').innerHTML = r.logs.map(l => `<tr><td>${tgl(l.created_at)}</td><td>${l.channel === 'wa' ? 'WhatsApp' : 'Email'} · ${esc(l.provider)}</td><td>${esc(l.channel === 'wa' ? hp(l.target) : l.target)}</td><td>${untuk[l.purpose] || esc(l.purpose)}</td>
+      <td>${l.ok == 1 ? '<span class="pil ya">Terkirim</span>' : '<span class="pil mati">Gagal</span> <span class="kecil redup">' + esc(l.error) + '</span>'}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="redup">Belum ada pesan.</td></tr>';
+  }
+
+  async function mulai() {
+    const r = await api('admin/me');
+    if (!r.ok) { tampilMasuk(); return; }
+    $('#admin-email').textContent = r.email;
+    $('#layar-masuk').hidden = true; $('#layar-panel').hidden = false;
+    buka('ringkasan');
+  }
+  mulai();
+})();
+</script>
+</body>
+</html>

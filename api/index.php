@@ -1,0 +1,278 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/lib/bootstrap.php';
+require __DIR__ . '/lib/channels.php';
+
+date_default_timezone_set('Asia/Jakarta');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+
+$route = trim((string) ($_GET['r'] ?? ''), '/');
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+// Permintaan yang mengubah data hanya dari halaman kita sendiri (perlindungan CSRF sederhana).
+if ($method === 'POST' && $route !== 'webhook/scalev') {
+  $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+  $host = $_SERVER['HTTP_HOST'] ?? '';
+  $oh = parse_url($origin, PHP_URL_HOST) . (parse_url($origin, PHP_URL_PORT) ? ':' . parse_url($origin, PHP_URL_PORT) : '');
+  if ($origin !== '' && strtolower($oh) !== strtolower($host)) fail('Asal permintaan tidak dikenal.', 403);
+  if (($_SERVER['HTTP_X_LH'] ?? '') !== '1') fail('Permintaan tidak valid.', 403);
+}
+
+const OTP_TTL = 600;        // 10 menit
+const OTP_RESEND = 60;      // jeda kirim ulang
+const OTP_MAX_TRY = 5;
+
+function otp_hash(string $ident, string $code): string { return hash_hmac('sha256', $ident . '|' . $code, lh_key()); }
+
+function otp_issue(string $purpose, string $ident, ?int $memberId, ?string $adminEmail): array {
+  $last = row('SELECT created_at FROM otp_codes WHERE identifier = ? AND purpose = ? ORDER BY id DESC LIMIT 1', [$ident, $purpose]);
+  if ($last && strtotime($last['created_at']) > time() - OTP_RESEND) {
+    fail('Tunggu sebentar sebelum minta kode lagi.', 429, ['resend_in' => OTP_RESEND - (time() - strtotime($last['created_at']))]);
+  }
+  if (!rate_hit("otp:$ident", 6, 3600)) fail('Terlalu sering meminta kode. Coba lagi 1 jam lagi.', 429);
+  if (!rate_hit('otpip:' . client_ip(), 30, 3600)) fail('Terlalu banyak permintaan dari jaringan ini. Coba lagi nanti.', 429);
+  $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+  q('UPDATE otp_codes SET used_at = ? WHERE identifier = ? AND purpose = ? AND used_at IS NULL', [now(), $ident, $purpose]);
+  q('INSERT INTO otp_codes (member_id, admin_email, purpose, identifier, code_hash, expires_at, ip, created_at) VALUES (?,?,?,?,?,?,?,?)',
+    [$memberId, $adminEmail, $purpose, $ident, otp_hash($ident, $code), date('Y-m-d H:i:s', time() + OTP_TTL), client_ip(), now()]);
+  return [(int) db()->lastInsertId(), $code];
+}
+
+function otp_check(string $purpose, string $ident, string $code): array {
+  $o = row('SELECT * FROM otp_codes WHERE identifier = ? AND purpose = ? AND used_at IS NULL ORDER BY id DESC LIMIT 1', [$ident, $purpose]);
+  if (!$o || strtotime($o['expires_at']) < time()) fail('Kode sudah tidak berlaku. Minta kode baru ya.', 400, ['expired' => true]);
+  if ((int) $o['attempts'] >= OTP_MAX_TRY) fail('Terlalu banyak salah. Minta kode baru ya.', 400, ['expired' => true]);
+  if (!hash_equals($o['code_hash'], otp_hash($ident, $code))) {
+    q('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?', [$o['id']]);
+    $left = OTP_MAX_TRY - (int) $o['attempts'] - 1;
+    fail($left > 0 ? "Kode belum cocok. Sisa $left kali coba." : 'Terlalu banyak salah. Minta kode baru ya.', 400, ['expired' => $left <= 0]);
+  }
+  q('UPDATE otp_codes SET used_at = ? WHERE id = ?', [now(), $o['id']]);
+  return $o;
+}
+
+function parse_identifier(string $raw): array {
+  $raw = trim($raw);
+  if (str_contains($raw, '@')) { $e = norm_email($raw); if (!$e) fail('Alamat email belum benar.'); return ['email', $e]; }
+  $p = norm_phone($raw); if (!$p) fail('Nomor WhatsApp belum benar. Contoh: 0812 3456 7890');
+  return ['phone', $p];
+}
+
+try {
+switch ("$method $route") {
+
+  // ================= ANGGOTA =================
+  case 'POST auth/request': {
+    [$type, $ident] = parse_identifier((string) (body()['identifier'] ?? ''));
+    $m = row("SELECT * FROM members WHERE $type = ?", [$ident]);
+    if (!$m) fail($type === 'phone'
+      ? 'Nomor ini belum terdaftar. Pakai nomor WhatsApp yang sama saat membeli, atau coba dengan email.'
+      : 'Email ini belum terdaftar. Pakai email yang sama saat membeli, atau coba dengan nomor WhatsApp.', 404, ['not_member' => true]);
+    if ($m['status'] !== 'active') fail('Akun ini sedang tidak aktif. Hubungi admin ya.', 403);
+    [$otpId, $code] = otp_issue('member', $ident, (int) $m['id'], null);
+
+    $sent = []; $errors = [];
+    if ($type === 'phone') {
+      [$ok, $prov, $err] = wa_send_otp($m['phone'], $code);
+      if ($ok) $sent[] = 'WhatsApp ' . mask_phone($m['phone']); else $errors[] = $err;
+    }
+    // Email selalu ikut dikirim bila tersedia (cadangan bila WA tidak masuk).
+    if ($m['email']) {
+      [$ok, $err] = email_send($m['email'], 'Kode masuk Langkah Hafidz: ' . $code, otp_email_html($code), otp_text($code));
+      if ($ok) $sent[] = 'email ' . mask_email($m['email']); else $errors[] = $err;
+    }
+    q('UPDATE otp_codes SET channels = ? WHERE id = ?', [implode(',', array_map(fn($s) => explode(' ', $s)[0], $sent)), $otpId]);
+    if (!$sent) fail('Kode belum berhasil dikirim. Coba lagi sebentar, atau hubungi admin.', 502, cfg('debug') ? ['detail' => $errors] : []);
+    lh_json(['ok' => true, 'sent_to' => $sent, 'resend_in' => OTP_RESEND, 'expires_in' => OTP_TTL]);
+  }
+
+  case 'POST auth/verify': {
+    [$type, $ident] = parse_identifier((string) (body()['identifier'] ?? ''));
+    $code = preg_replace('/\D/', '', (string) (body()['code'] ?? ''));
+    if (strlen($code) !== 6) fail('Kode terdiri dari 6 angka.');
+    if (!rate_hit('verify:' . client_ip(), 40, 3600)) fail('Terlalu banyak percobaan. Coba lagi nanti.', 429);
+    $o = otp_check('member', $ident, $code);
+    $m = row('SELECT * FROM members WHERE id = ?', [$o['member_id']]);
+    if (!$m || $m['status'] !== 'active') fail('Akun tidak aktif.', 403);
+    session_create((int) $m['id']);
+    q('UPDATE members SET last_login_at = ? WHERE id = ?', [now(), $m['id']]);
+    if (!row('SELECT id FROM profiles WHERE member_id = ? LIMIT 1', [$m['id']])) {
+      q("INSERT INTO profiles (member_id, kind, name, created_at) VALUES (?, 'dewasa', ?, ?)", [$m['id'], $m['name'] ?: 'Saya', now()]);
+    }
+    lh_json(['ok' => true, 'member' => member_public($m)]);
+  }
+
+  case 'GET me': {
+    $m = require_member();
+    $profiles = q('SELECT id, kind, name, avatar FROM profiles WHERE member_id = ? ORDER BY id', [$m['id']])->fetchAll();
+    lh_json(['ok' => true, 'member' => member_public($m), 'profiles' => $profiles]);
+  }
+
+  case 'POST me/mode': {
+    $m = require_member();
+    $mode = body()['mode'] ?? '';
+    if (!in_array($mode, ['dewasa', 'anak'], true)) fail('Mode tidak dikenal.');
+    if ($mode === 'anak' && !$m['plan_family']) fail('Mode Anak ada di Paket Keluarga.', 402, ['locked' => 'keluarga']);
+    q('UPDATE members SET mode = ?, updated_at = ? WHERE id = ?', [$mode, now(), $m['id']]);
+    lh_json(['ok' => true]);
+  }
+
+  case 'POST me/name': {
+    $m = require_member();
+    $name = trim(mb_substr((string) (body()['name'] ?? ''), 0, 60));
+    if ($name === '') fail('Nama belum diisi.');
+    q('UPDATE members SET name = ?, updated_at = ? WHERE id = ?', [$name, now(), $m['id']]);
+    q("UPDATE profiles SET name = ? WHERE member_id = ? AND kind = 'dewasa' ORDER BY id LIMIT 1", [$name, $m['id']]);
+    lh_json(['ok' => true]);
+  }
+
+  case 'POST auth/logout':
+    session_destroy_current(false);
+    lh_json(['ok' => true]);
+
+  // ================= ADMIN =================
+  case 'POST admin/auth/request': {
+    $email = norm_email((string) (body()['email'] ?? ''));
+    $allowed = array_map('strtolower', (array) cfg('admin_emails', []));
+    // Jawaban sama untuk email terdaftar maupun tidak, supaya daftar admin tidak bisa ditebak.
+    if ($email && in_array($email, $allowed, true)) {
+      [, $code] = otp_issue('admin', $email, null, $email);
+      email_send($email, 'Kode masuk Panel Admin: ' . $code, otp_email_html($code, 'Kode Masuk Panel Admin'), "Kode masuk Panel Admin Langkah Hafidz: $code (berlaku 10 menit)", 'admin');
+    } elseif (!rate_hit('admfake:' . client_ip(), 10, 3600)) fail('Terlalu banyak permintaan.', 429);
+    lh_json(['ok' => true, 'message' => 'Kalau email ini terdaftar sebagai admin, kode sudah dikirim.']);
+  }
+
+  case 'POST admin/auth/verify': {
+    $email = norm_email((string) (body()['email'] ?? '')) ?: fail('Email belum benar.');
+    $code = preg_replace('/\D/', '', (string) (body()['code'] ?? ''));
+    if (!rate_hit('admverify:' . client_ip(), 20, 3600)) fail('Terlalu banyak percobaan.', 429);
+    otp_check('admin', $email, $code);
+    session_create(0, true, $email);
+    lh_json(['ok' => true]);
+  }
+
+  case 'POST admin/logout':
+    session_destroy_current(true);
+    lh_json(['ok' => true]);
+
+  case 'GET admin/me': {
+    $s = require_admin();
+    lh_json(['ok' => true, 'email' => $s['admin_email']]);
+  }
+
+  case 'GET admin/stats': {
+    require_admin();
+    $c = fn($sql) => (int) row($sql)['n'];
+    lh_json(['ok' => true, 'stats' => [
+      'members' => $c('SELECT COUNT(*) n FROM members'),
+      'juz30' => $c('SELECT COUNT(*) n FROM members WHERE plan_main = 1'),
+      'juz1_29' => $c('SELECT COUNT(*) n FROM members WHERE plan_juz29 = 1'),
+      'keluarga' => $c('SELECT COUNT(*) n FROM members WHERE plan_family = 1'),
+      'login_7d' => $c("SELECT COUNT(*) n FROM members WHERE last_login_at > DATE_SUB(NOW(), INTERVAL 7 DAY)"),
+      'never_login' => $c('SELECT COUNT(*) n FROM members WHERE last_login_at IS NULL'),
+      'msg_fail_24h' => $c("SELECT COUNT(*) n FROM message_log WHERE ok = 0 AND created_at > DATE_SUB(NOW(), INTERVAL 1 DAY)"),
+    ], 'wa' => wa_status(), 'email_smtp' => setting('smtp_pass', '') !== '']);
+  }
+
+  case 'GET admin/members': {
+    require_admin();
+    $qs = trim((string) ($_GET['q'] ?? ''));
+    $page = max(1, (int) ($_GET['page'] ?? 1)); $per = 50;
+    $where = ''; $p = [];
+    if ($qs !== '') {
+      $where = 'WHERE name LIKE ? OR email LIKE ? OR phone LIKE ?';
+      $like = '%' . $qs . '%'; $ph = norm_phone($qs);
+      $p = [$like, $like, $ph ? '%' . $ph . '%' : $like];
+    }
+    $total = (int) row("SELECT COUNT(*) n FROM members $where", $p)['n'];
+    $rows = q("SELECT id, name, phone, email, plan_main, plan_juz29, plan_family, mode, status, source, note, created_at, last_login_at FROM members $where ORDER BY id DESC LIMIT $per OFFSET " . (($page - 1) * $per), $p)->fetchAll();
+    lh_json(['ok' => true, 'total' => $total, 'page' => $page, 'per' => $per, 'members' => $rows]);
+  }
+
+  case 'POST admin/members/save': {
+    require_admin();
+    $b = body();
+    $id = (int) ($b['id'] ?? 0);
+    $phone = trim((string) ($b['phone'] ?? '')) === '' ? null : (norm_phone((string) $b['phone']) ?: fail('Nomor WhatsApp belum benar.'));
+    $email = trim((string) ($b['email'] ?? '')) === '' ? null : (norm_email((string) $b['email']) ?: fail('Email belum benar.'));
+    if (!$phone && !$email) fail('Isi minimal nomor WhatsApp atau email.');
+    $dup = row('SELECT id FROM members WHERE (phone = ? OR email = ?) AND id <> ?', [$phone ?? '-', $email ?? '-', $id]);
+    if ($dup) fail('Nomor atau email ini sudah dipakai anggota #' . $dup['id'] . '.');
+    $vals = [trim(mb_substr((string) ($b['name'] ?? ''), 0, 120)), $phone, $email, !empty($b['plan_main']) ? 1 : 0, !empty($b['plan_juz29']) ? 1 : 0,
+      !empty($b['plan_family']) ? 1 : 0, ($b['status'] ?? 'active') === 'blocked' ? 'blocked' : 'active', mb_substr((string) ($b['note'] ?? ''), 0, 255), now()];
+    if ($id) {
+      q('UPDATE members SET name=?, phone=?, email=?, plan_main=?, plan_juz29=?, plan_family=?, status=?, note=?, updated_at=? WHERE id=?', [...$vals, $id]);
+      if (empty($b['plan_family'])) q("UPDATE members SET mode = 'dewasa' WHERE id = ?", [$id]);
+      if ($vals[6] === 'blocked') q('DELETE FROM sessions WHERE member_id = ?', [$id]);
+    } else {
+      q("INSERT INTO members (name, phone, email, plan_main, plan_juz29, plan_family, status, note, updated_at, created_at, source) VALUES (?,?,?,?,?,?,?,?,?,?, 'manual')", [...$vals, now()]);
+      $id = (int) db()->lastInsertId();
+    }
+    lh_json(['ok' => true, 'id' => $id]);
+  }
+
+  case 'POST admin/members/logout_all': {
+    require_admin();
+    q('DELETE FROM sessions WHERE member_id = ? AND is_admin = 0', [(int) (body()['id'] ?? 0)]);
+    lh_json(['ok' => true]);
+  }
+
+  case 'GET admin/settings': {
+    require_admin();
+    $keys = ['wa_mode', 'meta_wa_token', 'meta_wa_phone_id', 'meta_wa_template', 'meta_wa_lang', 'fonnte_token',
+             'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret'];
+    $out = [];
+    foreach ($keys as $k) {
+      $v = (string) setting($k, '');
+      $out[$k] = in_array($k, LH_SECRET_KEYS, true) ? ($v === '' ? '' : '•••• ' . substr($v, -4)) : $v;
+    }
+    lh_json(['ok' => true, 'settings' => $out, 'secret_keys' => LH_SECRET_KEYS]);
+  }
+
+  case 'POST admin/settings': {
+    require_admin();
+    $allowed = ['wa_mode', 'meta_wa_token', 'meta_wa_phone_id', 'meta_wa_template', 'meta_wa_lang', 'fonnte_token',
+                'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret'];
+    foreach (body() as $k => $v) {
+      if (!in_array($k, $allowed, true) || !is_scalar($v)) continue;
+      $v = trim((string) $v);
+      if (in_array($k, LH_SECRET_KEYS, true) && str_starts_with($v, '••••')) continue; // tidak diubah
+      if ($k === 'wa_mode' && !in_array($v, ['auto', 'meta', 'fonnte'], true)) continue;
+      setting_set($k, $v);
+    }
+    lh_json(['ok' => true]);
+  }
+
+  case 'POST admin/test/wa': {
+    require_admin();
+    $phone = norm_phone((string) (body()['phone'] ?? '')) ?: fail('Nomor belum benar.');
+    if (!rate_hit('admtest', 20, 3600)) fail('Terlalu banyak tes.', 429);
+    [$ok, $prov, $err] = wa_send_otp($phone, '123456', 'test');
+    lh_json(['ok' => $ok, 'provider' => $prov, 'error' => $err]);
+  }
+
+  case 'POST admin/test/email': {
+    require_admin();
+    $email = norm_email((string) (body()['email'] ?? '')) ?: fail('Email belum benar.');
+    if (!rate_hit('admtest', 20, 3600)) fail('Terlalu banyak tes.', 429);
+    [$ok, $err] = email_send($email, 'Tes email Langkah Hafidz', otp_email_html('123456', 'Ini email percobaan'), 'Ini email percobaan Langkah Hafidz. Kode contoh: 123456', 'test');
+    lh_json(['ok' => $ok, 'error' => $err]);
+  }
+
+  case 'GET admin/logs': {
+    require_admin();
+    lh_json(['ok' => true, 'logs' => q('SELECT channel, provider, target, purpose, ok, error, created_at FROM message_log ORDER BY id DESC LIMIT 100')->fetchAll()]);
+  }
+
+  case 'GET health':
+    db();
+    lh_json(['ok' => true, 'time' => now(), 'schema' => LH_SCHEMA_VERSION]);
+
+  default:
+    fail('Alamat tidak ditemukan.', 404);
+}
+} catch (Throwable $e) {
+  error_log('[langkahhafidz] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+  fail('Terjadi kesalahan di server.' . (cfg('debug') ? ' ' . $e->getMessage() : ''), 500);
+}
