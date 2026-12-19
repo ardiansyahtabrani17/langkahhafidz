@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Lab Setor Bacaan — Langkah Hafidz</title>
+<style>
+  :root{--hijau:#0F5D4E;--emas:#D4A24C;--krem:#FBF7EF;--mint:#E6F2EC;--tinta:#1F2A2E;--benar:#2E9E6B;--cek:#E8833A}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--krem);color:var(--tinta);font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px}
+  header{background:var(--hijau);color:#fff;padding:18px 20px}
+  header h1{margin:0;font-size:22px}
+  header p{margin:4px 0 0;opacity:.85;font-size:14px}
+  main{max-width:960px;margin:0 auto;padding:16px}
+  .card{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  h2{font-size:18px;margin:0 0 10px;color:var(--hijau)}
+  button,select,input[type=file]{font:inherit}
+  button{background:var(--hijau);color:#fff;border:0;border-radius:12px;padding:12px 18px;min-height:48px;cursor:pointer}
+  button.sec{background:#fff;color:var(--hijau);border:1.5px solid var(--hijau)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  select{padding:10px;border-radius:10px;border:1px solid #cfd8d4;min-height:48px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .bar{height:10px;background:var(--mint);border-radius:6px;overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;width:0;background:var(--emas)}
+  .muted{color:#5b6b6f;font-size:14px}
+  .ayat{direction:rtl;font-family:"LPMQ Isep Misbah","KFGQPC Uthmanic Script HAFS","Amiri Quran","Scheherazade New",serif;font-size:30px;line-height:2.1;background:var(--mint);border-radius:12px;padding:12px 16px}
+  .w{padding:0 3px;border-radius:6px}
+  .w.ok{color:var(--benar)}
+  .w.err{background:#fde6d6;color:var(--cek);text-decoration:underline}
+  .num{font-size:16px;color:var(--emas);margin:0 6px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{border-bottom:1px solid #e6e1d6;padding:8px;text-align:left;vertical-align:top}
+  th{color:var(--hijau)}
+  .tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;margin:2px}
+  .tag.err{background:#fde6d6;color:#a8541c}
+  .tag.ok{background:#dff3e8;color:#1d6e4a}
+  #rec.on{background:#b3261e}
+  code{background:var(--mint);padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lab Setor Bacaan</h1>
+  <p>Uji akurasi koreksi hafalan (mesin Tilawa, jalan di perangkat ini). Halaman internal, tidak untuk pembeli.</p>
+</header>
+<main>
+  <div class="card">
+    <h2>1. Siapkan mesin</h2>
+    <div class="row">
+      <button id="load">Muat mesin (±25–70 MB, sekali saja)</button>
+      <span id="loadInfo" class="muted">Belum dimuat</span>
+    </div>
+    <div class="bar"><i id="loadBar"></i></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Pilih surat</h2>
+    <div class="row">
+      <select id="surah"></select>
+      <span class="muted">Untuk file, surat dibaca otomatis dari awal nama file, mis. <code>112_dewasa1_benar.m4a</code></span>
+    </div>
+    <div id="teks" class="ayat" style="margin-top:12px">…</div>
+  </div>
+
+  <div class="card">
+    <h2>3a. Uji langsung lewat mikrofon</h2>
+    <div class="row">
+      <button id="rec" disabled>Mulai setor</button>
+      <span id="recInfo" class="muted"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3b. Uji file rekaman (bisa banyak sekaligus)</h2>
+    <div class="row">
+      <input type="file" id="files" accept="audio/*" multiple disabled>
+      <button id="runFiles" disabled>Jalankan uji</button>
+    </div>
+    <p class="muted">Format nama file: <code>NOMORSURAT_penguji_benar</code> atau <code>NOMORSURAT_penguji_salah-a3</code> (salah di ayat 3). Contoh: <code>112_anak2_salah-a3.m4a</code>.</p>
+  </div>
+
+  <div class="card">
+    <h2>4. Hasil</h2>
+    <table>
+      <thead><tr><th>Rekaman</th><th>Surat</th><th>Yang diharapkan</th><th>Yang ditemukan mesin</th><th>Cocok?</th></tr></thead>
+      <tbody id="hasil"></tbody>
+    </table>
+    <div class="row" style="margin-top:12px">
+      <button class="sec" id="csv" disabled>Unduh hasil (CSV)</button>
+      <span id="ringkas" class="muted"></span>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+const TILAWA = "https://esm.sh/@tilawa/core@2.5.1/web";
+const JUZ30 = [[78,"An-Naba'"],[79,"An-Nazi'at"],[80,"'Abasa"],[81,"At-Takwir"],[82,"Al-Infitar"],[83,"Al-Mutaffifin"],[84,"Al-Insyiqaq"],[85,"Al-Buruj"],[86,"At-Tariq"],[87,"Al-A'la"],[88,"Al-Ghasyiyah"],[89,"Al-Fajr"],[90,"Al-Balad"],[91,"Asy-Syams"],[92,"Al-Lail"],[93,"Ad-Duha"],[94,"Al-Insyirah"],[95,"At-Tin"],[96,"Al-'Alaq"],[97,"Al-Qadr"],[98,"Al-Bayyinah"],[99,"Az-Zalzalah"],[100,"Al-'Adiyat"],[101,"Al-Qari'ah"],[102,"At-Takasur"],[103,"Al-'Asr"],[104,"Al-Humazah"],[105,"Al-Fil"],[106,"Quraisy"],[107,"Al-Ma'un"],[108,"Al-Kausar"],[109,"Al-Kafirun"],[110,"An-Nasr"],[111,"Al-Lahab"],[112,"Al-Ikhlas"],[113,"Al-Falaq"],[114,"An-Nas"]];
+const LABEL = {wrong_word:"kata salah", omitted_word:"kata terlewat", added_word:"kata tambahan", skipped_passage:"ayat terlompati"};
+const $ = (id) => document.getElementById(id);
+let tilawa = null, surahCache = {}, results = [];
+
+const sel = $("surah");
+for (const [n, nm] of JUZ30) sel.add(new Option(`${n} · ${nm}`, n));
+sel.value = "112";
+sel.onchange = () => tampilkan(+sel.value, []);
+
+async function ambilSurat(n) {
+  if (surahCache[n]) return surahCache[n];
+  const r = await fetch(`https://api.alquran.cloud/v1/surah/${n}/quran-simple-clean`);
+  const j = await r.json();
+  const ayat = j.data.ayahs.map((a) => a.text.replace(/^\uFEFF/, "").split(/\s+/).filter(Boolean));
+  if (n !== 1 && n !== 9) { // Tanzil menaruh basmalah di ayat 1 teks simple-clean; buang supaya hitungan kata sama
+    const b = ["بسم","الله","الرحمن","الرحيم"];
+    if (ayat[0].slice(0,4).join(" ") === b.join(" ")) ayat[0] = ayat[0].slice(4);
+  }
+  return (surahCache[n] = ayat);
+}
+
+async function tampilkan(n, mistakes) {
+  const ayat = await ambilSurat(n);
+  const bad = new Set(mistakes.map((m) => `${m.location.ayah}:${m.location.word}`));
+  $("teks").innerHTML = ayat.map((ws, i) =>
+    ws.map((w, k) => `<span class="w ${bad.has(`${i+1}:${k+1}`) ? "err" : mistakes.length ? "ok" : ""}">${w}</span>`).join(" ")
+    + `<span class="num">﴿${(i+1).toLocaleString("ar-EG")}﴾</span>`).join(" ");
+}
+tampilkan(112, []);
+
+$("load").onclick = async () => {
+  $("load").disabled = true; $("loadInfo").textContent = "Mengunduh mesin…";
+  try {
+    const { createTilawa } = await import(TILAWA);
+    tilawa = await createTilawa({ telemetry: false, tier: "auto",
+      onProgress: (p) => { $("loadBar").style.width = `${Math.round((p.fraction || 0) * 100)}%`; } });
+    $("loadBar").style.width = "100%";
+    $("loadInfo").textContent = `Siap · model ${tilawa.model?.tier || ""} · ${tilawa.model?.backend || ""}`;
+    $("rec").disabled = false; $("files").disabled = false; $("runFiles").disabled = false;
+  } catch (e) {
+    $("loadInfo").textContent = "Gagal memuat: " + (e.message || e); $("load").disabled = false;
+  }
+};
+
+function pasangSesi(n, total) {
+  return tilawa.startMemorization({ surah: n, fromAyah: 1, toAyah: total }, { confirm: { after: "next-word" } });
+}
+
+let mic = null, sesiMic = null;
+$("rec").onclick = async () => {
+  const n = +sel.value;
+  if (!mic) {
+    const ayat = await ambilSurat(n);
+    sesiMic = pasangSesi(n, ayat.length);
+    try { mic = await tilawa.listen(sesiMic); } catch (e) { $("recInfo").textContent = "Mikrofon tidak bisa dibuka: " + (e.reason || e.message); return; }
+    $("rec").textContent = "Selesai setor"; $("rec").classList.add("on"); $("recInfo").textContent = "Sedang menyimak…";
+  } else {
+    await mic.stop(); mic = null;
+    $("rec").textContent = "Mulai setor"; $("rec").classList.remove("on");
+    const m = sesiMic.mistakes();
+    await tampilkan(n, m);
+    catat("Mikrofon langsung", n, null, m);
+    $("recInfo").textContent = m.length ? `${m.length} kesalahan ditemukan` : "Tidak ada kesalahan ditemukan";
+  }
+};
+
+async function decode(file) {
+  const ctx = new AudioContext();
+  const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+  const ch = buf.numberOfChannels, len = buf.length, out = new Float32Array(len);
+  for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) out[i] += d[i] / ch; }
+  await ctx.close();
+  return { samples: out, sampleRate: buf.sampleRate };
+}
+
+function harapan(nama) {
+  const s = nama.toLowerCase();
+  if (s.includes("benar")) return { benar: true, ayat: null };
+  const m = s.match(/salah-?a(\d+)/);
+  return { benar: false, ayat: m ? +m[1] : null };
+}
+
+$("runFiles").onclick = async () => {
+  const fs = [...$("files").files];
+  if (!fs.length) return;
+  $("runFiles").disabled = true;
+  for (const f of fs) {
+    const pre = f.name.match(/^(\d{2,3})/);
+    const n = pre ? +pre[1] : +sel.value;
+    try {
+      const ayat = await ambilSurat(n);
+      const { samples, sampleRate } = await decode(f);
+      const sesi = pasangSesi(n, ayat.length);
+      const step = Math.round(sampleRate * 0.3);
+      for (let i = 0; i < samples.length; i += step) sesi.pushAudio(samples.subarray(i, i + step), sampleRate);
+      await sesi.end();
+      const m = sesi.mistakes();
+      catat(f.name, n, harapan(f.name), m);
+      sel.value = String(n); await tampilkan(n, m);
+    } catch (e) {
+      catat(f.name, n, harapan(f.name), null, e.message || String(e));
+    }
+  }
+  $("runFiles").disabled = false;
+};
+
+function catat(nama, n, exp, m, err) {
+  const ditemukan = err ? `Gagal: ${err}` : m.length ? m.map((x) => `${LABEL[x.errorClass] || x.errorClass} (ayat ${x.location.ayah}, kata ${x.location.word})`).join("; ") : "Tidak ada kesalahan";
+  let cocok = "—";
+  if (exp && m) {
+    if (exp.benar) cocok = m.length === 0 ? "Ya" : "Tidak (alarm palsu)";
+    else cocok = m.length === 0 ? "Tidak (kesalahan tidak tertangkap)" : (exp.ayat && !m.some((x) => x.location.ayah === exp.ayat) ? "Sebagian (ayat beda)" : "Ya");
+  }
+  const harap = !exp ? "—" : exp.benar ? "Bacaan benar" : `Ada kesalahan${exp.ayat ? " di ayat " + exp.ayat : ""}`;
+  results.push({ nama, surat: n, harap, ditemukan, cocok });
+  const nm = (JUZ30.find((s) => s[0] === n) || [n, ""])[1];
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td>${nama}</td><td>${n} ${nm}</td><td>${harap}</td><td>${ditemukan}</td><td><span class="tag ${cocok.startsWith("Ya") ? "ok" : cocok === "—" ? "" : "err"}">${cocok}</span></td>`;
+  $("hasil").appendChild(tr);
+  $("csv").disabled = false;
+  const dinilai = results.filter((r) => r.cocok !== "—");
+  const ya = dinilai.filter((r) => r.cocok === "Ya").length;
+  $("ringkas").textContent = dinilai.length ? `Akurasi sementara: ${ya}/${dinilai.length} rekaman cocok (${Math.round(ya / dinilai.length * 100)}%)` : "";
+}
+
+$("csv").onclick = () => {
+  const rows = [["rekaman","surat","diharapkan","ditemukan","cocok"], ...results.map((r) => [r.nama, r.surat, r.harap, r.ditemukan, r.cocok])];
+  const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
+  a.download = "hasil-uji-setor-bacaan.csv"; a.click();
+};
+</script>
+</body>
+</html>
