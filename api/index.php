@@ -273,6 +273,9 @@ switch ("$method $route") {
     fail('Alamat tidak ditemukan.', 404);
 }
 } catch (Throwable $e) {
-  error_log('[langkahhafidz] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+  $line = date('c') . ' [' . $route . '] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine() . "\n";
+  error_log('[langkahhafidz] ' . trim($line));
+  $logDir = dirname(__DIR__, 3) . '/langkahhafidz-config';
+  if (is_dir($logDir)) @file_put_contents($logDir . '/error.log', $line, FILE_APPEND);
   fail('Terjadi kesalahan di server.' . (cfg('debug') ? ' ' . $e->getMessage() : ''), 500);
 }
