@@ -52,6 +52,46 @@ function otp_check(string $purpose, string $ident, string $code): array {
   return $o;
 }
 
+
+// ---------- Hafalan ----------
+const JEDA_MURAJAAH = [1, 3, 7, 14, 30]; // hari, sesuai Metode 5 Langkah (Jaga)
+
+function profil_aktif(array $m): int {
+  $p = row("SELECT id FROM profiles WHERE member_id = ? AND kind = 'dewasa' ORDER BY id LIMIT 1", [$m['id']]);
+  if ($p) return (int) $p['id'];
+  q("INSERT INTO profiles (member_id, kind, name, created_at) VALUES (?, 'dewasa', ?, ?)", [$m['id'], $m['name'] ?: 'Saya', now()]);
+  return (int) db()->lastInsertId();
+}
+function cek_surah(array $m, int $surah): void {
+  if ($surah < 1 || $surah > 114) fail('Surat tidak dikenal.');
+  if ($surah < 78 && !$m['plan_juz29']) fail('Hafalan Juz 1–29 ada di paket Upgrade.', 402, ['locked' => 'juz29']);
+}
+function catat_aktivitas(int $pid, int $detik, int $baru, int $mur): void {
+  $detik = max(0, min($detik, 4 * 3600));
+  q('INSERT INTO aktivitas (profile_id, tanggal, detik, hafal_baru, murajaah) VALUES (?, CURDATE(), ?, ?, ?)
+     ON DUPLICATE KEY UPDATE detik = detik + VALUES(detik), hafal_baru = hafal_baru + VALUES(hafal_baru), murajaah = murajaah + VALUES(murajaah)',
+    [$pid, $detik, $baru, $mur]);
+}
+function hitung_beruntun(int $pid): int {
+  $hari = q('SELECT tanggal FROM aktivitas WHERE profile_id = ? AND (hafal_baru + murajaah) > 0 ORDER BY tanggal DESC LIMIT 400', [$pid])->fetchAll(PDO::FETCH_COLUMN);
+  if (!$hari) return 0;
+  $d = new DateTime('today');
+  if ($hari[0] !== $d->format('Y-m-d')) $d->modify('-1 day'); // belum setor hari ini: hitung sampai kemarin
+  $n = 0;
+  foreach ($hari as $t) { if ($t === $d->format('Y-m-d')) { $n++; $d->modify('-1 day'); } elseif ($t < $d->format('Y-m-d')) break; }
+  return $n;
+}
+function hafalan_state(int $pid): array {
+  return [
+    'items' => array_map(fn($r) => ['surah' => (int) $r['surah'], 'langkah' => (int) $r['langkah'], 'tahap' => (int) $r['tahap'],
+      'kurang' => (bool) $r['kurang'], 'next' => $r['next_review'], 'last' => $r['last_review']],
+      q('SELECT surah, langkah, tahap, kurang, next_review, last_review FROM hafalan WHERE profile_id = ?', [$pid])->fetchAll()),
+    'beruntun' => hitung_beruntun($pid),
+    'hari_ini' => (int) (row('SELECT detik FROM aktivitas WHERE profile_id = ? AND tanggal = CURDATE()', [$pid])['detik'] ?? 0),
+    'tanggal' => date('Y-m-d'),
+  ];
+}
+
 function parse_identifier(string $raw): array {
   $raw = trim($raw);
   if (str_contains($raw, '@')) { $e = norm_email($raw); if (!$e) fail('Alamat email belum benar.'); return ['email', $e]; }
@@ -130,6 +170,48 @@ switch ("$method $route") {
   case 'POST auth/logout':
     session_destroy_current(false);
     lh_json(['ok' => true]);
+
+
+  // ================= HAFALAN =================
+  case 'GET hafalan': {
+    $m = require_member();
+    lh_json(['ok' => true] + hafalan_state(profil_aktif($m)));
+  }
+
+  case 'POST hafalan/selesai': {
+    $m = require_member(); $pid = profil_aktif($m); $b = body();
+    $surah = (int) ($b['surah'] ?? 0); $langkah = (int) ($b['langkah'] ?? -1);
+    cek_surah($m, $surah); if ($langkah < 0 || $langkah > 60) fail('Langkah tidak dikenal.');
+    $ragu = ($b['hasil'] ?? '') === 'ragu';
+    $next = date('Y-m-d', strtotime('+' . JEDA_MURAJAAH[0] . ' day'));
+    $ada = row('SELECT id FROM hafalan WHERE profile_id = ? AND surah = ? AND langkah = ?', [$pid, $surah, $langkah]);
+    if ($ada) q('UPDATE hafalan SET tahap = 0, kurang = ?, next_review = ?, last_review = CURDATE(), updated_at = ? WHERE id = ?', [$ragu ? 1 : 0, $next, now(), $ada['id']]);
+    else q('INSERT INTO hafalan (profile_id, surah, langkah, tahap, kurang, next_review, last_review, learned_at, updated_at) VALUES (?,?,?,0,?,?,CURDATE(),?,?)',
+      [$pid, $surah, $langkah, $ragu ? 1 : 0, $next, now(), now()]);
+    catat_aktivitas($pid, (int) ($b['detik'] ?? 0), $ada ? 0 : 1, 0);
+    lh_json(['ok' => true, 'next' => $next] + hafalan_state($pid));
+  }
+
+  case 'POST hafalan/murajaah': {
+    $m = require_member(); $pid = profil_aktif($m); $b = body();
+    $surah = (int) ($b['surah'] ?? 0); $langkah = (int) ($b['langkah'] ?? -1);
+    cek_surah($m, $surah);
+    $h = row('SELECT * FROM hafalan WHERE profile_id = ? AND surah = ? AND langkah = ?', [$pid, $surah, $langkah]) ?: fail('Bagian ini belum dihafal.');
+    if (($b['hasil'] ?? '') === 'lancar') {
+      $tahap = min((int) $h['tahap'] + 1, count(JEDA_MURAJAAH) - 1);
+      $jeda = JEDA_MURAJAAH[$tahap]; $kurang = 0;
+    } else { $tahap = max(0, (int) $h['tahap'] - 1); $jeda = 1; $kurang = 1; }
+    $next = date('Y-m-d', strtotime("+$jeda day"));
+    q('UPDATE hafalan SET tahap = ?, kurang = ?, next_review = ?, last_review = CURDATE(), jumlah_ulang = jumlah_ulang + 1, updated_at = ? WHERE id = ?', [$tahap, $kurang, $next, now(), $h['id']]);
+    catat_aktivitas($pid, (int) ($b['detik'] ?? 0), 0, 1);
+    lh_json(['ok' => true, 'next' => $next] + hafalan_state($pid));
+  }
+
+  case 'POST aktivitas': {
+    $m = require_member();
+    catat_aktivitas(profil_aktif($m), (int) (body()['detik'] ?? 0), 0, 0);
+    lh_json(['ok' => true]);
+  }
 
   // ================= ADMIN =================
   case 'POST admin/auth/request': {

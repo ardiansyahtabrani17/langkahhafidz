@@ -169,17 +169,26 @@
     $('#nama-anggota').textContent = anggota && anggota.name ? anggota.name : 'Sahabat';
     $('#tanggal-hari-ini').textContent = tanggalHariIni();
     tampil('beranda');
+    tandaiTab('beranda');
+    if (window.LH && LH.beranda) LH.beranda();
   }
+  function tandaiTab(tab) { $$('.nav-bawah button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab)); }
   const navHtml = $('#nav').innerHTML;
   $$('.nav-bawah').forEach(n => { if (!n.id) n.innerHTML = navHtml; });
   document.addEventListener('click', e => {
     const b = e.target.closest('.nav-bawah button'); if (!b) return;
-    const tab = b.dataset.tab;
-    $$('.nav-bawah button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
+    bukaTab(b.dataset.tab);
+  });
+  function bukaTab(tab) {
+    tandaiTab(tab);
     if (tab === 'beranda') bukaBeranda();
     else if (tab === 'lainnya') bukaLainnya();
-    else { $('#segera-judul').textContent = b.textContent.trim(); tampil('segera'); }
-  });
+    else if (tab === 'hafalan') LH.peta();
+    else if (tab === 'setor') LH.setorDaftar();
+    else if (tab === 'mushaf') LH.mushaf();
+  }
+
+  window.LH = Object.assign(window.LH || {}, { api, tampil, toast, esc: s => esc(s), bukaTab, bukaBeranda, simpan, saya: () => anggota });
 
   function bukaLainnya() {
     const a = anggota || {};

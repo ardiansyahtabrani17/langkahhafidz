@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Langkah Hafidz">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -121,23 +121,23 @@
         <svg viewBox="0 0 48 40" width="54" height="46" fill="none" stroke="#D4A24C" stroke-width="2" stroke-linejoin="round"><path d="M14 38V22c0-6 10-8 10-14 0 6 10 8 10 14v16M4 38V16l3-4 3 4v22M38 38V16l3-4 3 4v22M2 38h44M20 38v-7a4 4 0 018 0v7"/></svg>
         <div><strong>Jadwal sholat</strong><span>Disiapkan di tahap berikutnya</span></div>
       </div>
-      <div class="kartu">
+      <div class="kartu" id="kartu-sesi">
         <h2>Sesi Hari Ini · 20 menit</h2>
-        <p>Hafalan pertama: An-Nas ayat 1–3</p>
-        <button class="tombol" disabled>▶ Mulai Sesi <small>(segera)</small></button>
+        <p id="sesi-info">Memuat…</p>
+        <button class="tombol" id="btn-mulai-sesi">▶ Mulai Sesi</button>
       </div>
-      <div class="kartu">
+      <div class="kartu" id="kartu-murajaah">
         <h3>Muraja'ah wajib hari ini</h3>
-        <p class="redup">Muncul setelah hafalan pertama selesai.</p>
+        <div class="chips" id="chips-murajaah"></div>
       </div>
       <div class="dua-kolom">
         <div class="kartu tengah-isi">
-          <div class="cincin" style="--p:0"><span>0%</span></div>
-          <p class="redup">Juz 30 · 0 dari 37 surat</p>
+          <div class="cincin" id="cincin-progres" style="--p:0"><span id="persen-progres">0%</span></div>
+          <p class="redup" id="info-progres">Juz 30 · 0 dari 37 surat</p>
         </div>
         <div class="kartu tengah-isi">
-          <div class="api">🔥</div>
-          <p><strong>0 hari beruntun</strong></p>
+          <div class="api" id="api-beruntun">🔥</div>
+          <p><strong id="info-beruntun">0 hari beruntun</strong></p>
         </div>
       </div>
     </div>
@@ -148,6 +148,65 @@
       <button data-tab="mushaf"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 7l3 3-3 3-3-3z"/></svg>Mushaf</button>
       <button data-tab="lainnya"><svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/></svg>Lainnya</button>
     </nav>
+  </section>
+
+  <!-- Peta Hafalan -->
+  <section class="layar" id="peta">
+    <div class="pola"></div>
+    <div class="isi isi-daftar">
+      <h1 class="judul-besar judul-peta">Peta Hafalan Juz 30</h1>
+      <p class="sub" id="peta-ringkas">0% · 0 dari 37 surat lolos</p>
+      <div class="bilah"><i id="peta-bilah" style="width:0"></i></div>
+      <div class="filter" id="peta-filter">
+        <button class="on" data-f="semua">Semua</button><button data-f="sedang">Sedang</button><button data-f="lolos">Lolos</button><button data-f="ulang">Perlu Ulang</button>
+      </div>
+      <div id="peta-daftar"></div>
+      <div class="kartu-surat terkunci-juz" id="kartu-juz29">
+        <span class="bintang8">🔒</span>
+        <div class="ks-isi"><strong>Hafalan Juz 1–29</strong><span>Upgrade Rp20.000 · teks &amp; audio tetap bisa dibaca di Mushaf</span></div>
+      </div>
+    </div>
+    <nav class="nav-bawah"></nav>
+  </section>
+
+  <!-- Sesi Hafal / Muraja'ah -->
+  <section class="layar" id="sesi">
+    <div class="pola"></div>
+    <div class="sesi-atas">
+      <button class="ikon-tombol" id="sesi-tutup" aria-label="Tutup sesi">✕</button>
+      <h1 id="sesi-judul">Sesi Hafal</h1>
+      <span class="pil-waktu" id="sesi-waktu">⏱ 00:00</span>
+    </div>
+    <ol class="stepper" id="stepper">
+      <li data-s="1"><b>1</b><span>Dengar</span></li><li data-s="2"><b>2</b><span>Pahami</span></li>
+      <li data-s="3"><b>3</b><span>Ulang</span></li><li data-s="4"><b>4</b><span>Setor</span></li><li data-s="5"><b>5</b><span>Jaga</span></li>
+    </ol>
+    <div class="sesi-isi" id="sesi-isi"></div>
+    <div class="sesi-bawah" id="sesi-bawah"></div>
+  </section>
+
+  <!-- Mushaf -->
+  <section class="layar" id="mushaf">
+    <header class="kepala kepala-pendek"><div class="pola pola-terang"></div><h1>Mushaf</h1></header>
+    <div class="konten">
+      <input class="input cari-surat" id="cari-surat" placeholder="Cari surat… (mis. Yasin, 36)">
+      <div class="filter" id="mushaf-filter"><button class="on" data-j="30">Juz 30</button><button data-j="semua">Semua surat</button></div>
+      <div id="mushaf-daftar"></div>
+    </div>
+    <nav class="nav-bawah"></nav>
+  </section>
+
+  <section class="layar" id="baca">
+    <div class="sesi-atas baca-atas">
+      <button class="ikon-tombol" id="baca-kembali" aria-label="Kembali">←</button>
+      <h1 id="baca-judul">Surat</h1>
+      <button class="pil-waktu" id="baca-terjemah">Terjemah</button>
+    </div>
+    <div class="baca-kontrol">
+      <select id="baca-qari" class="pilih-qari" aria-label="Qari"></select>
+      <button class="tombol tombol-kecil" id="baca-putar">▶ Putar surat</button>
+    </div>
+    <div class="konten baca-isi" id="baca-isi"></div>
   </section>
 
   <!-- Lainnya -->
@@ -189,5 +248,6 @@
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script src="app.js"></script>
+<script src="hafalan.js"></script>
 </body>
 </html>

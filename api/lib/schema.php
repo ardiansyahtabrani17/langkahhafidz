@@ -1,6 +1,6 @@
 <?php
 // Migrasi otomatis: dijalankan saat koneksi DB pertama. Aman dijalankan berulang.
-const LH_SCHEMA_VERSION = 1;
+const LH_SCHEMA_VERSION = 2;
 
 function lh_migrate(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
@@ -98,6 +98,31 @@ function lh_migrate(PDO $pdo): void {
         bucket VARCHAR(120) NOT NULL,
         created_at DATETIME NOT NULL,
         KEY ix_bucket (bucket, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ],
+    2 => [
+      "CREATE TABLE IF NOT EXISTS hafalan (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        profile_id INT UNSIGNED NOT NULL,
+        surah SMALLINT UNSIGNED NOT NULL,
+        langkah SMALLINT UNSIGNED NOT NULL,
+        tahap TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        kurang TINYINT(1) NOT NULL DEFAULT 0,
+        next_review DATE NOT NULL,
+        last_review DATE NULL,
+        jumlah_ulang SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        learned_at DATETIME NOT NULL,
+        updated_at DATETIME NOT NULL,
+        UNIQUE KEY uq_item (profile_id, surah, langkah),
+        KEY ix_review (profile_id, next_review)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+      "CREATE TABLE IF NOT EXISTS aktivitas (
+        profile_id INT UNSIGNED NOT NULL,
+        tanggal DATE NOT NULL,
+        detik INT UNSIGNED NOT NULL DEFAULT 0,
+        hafal_baru SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        murajaah SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (profile_id, tanggal)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ],
   ];
