@@ -209,6 +209,43 @@
     <div class="konten baca-isi" id="baca-isi"></div>
   </section>
 
+  <!-- ===== MODE ANAK ===== -->
+  <section class="layar layar-anak" id="taman">
+    <div class="bendera"></div>
+    <div class="isi anak-isi">
+      <div class="anak-atas">
+        <div><h1 class="anak-salam" id="anak-salam">Assalamu'alaikum!</h1><p class="sub anak-sub">Ayo hafal Qur'an bareng Nuri!</p></div>
+        <span class="lencana-bintang" id="anak-bintang">⭐ 0</span>
+      </div>
+      <div class="nuri-baris"><img src="img/nuri.png" alt="Nuri si burung" class="nuri"><p class="gelembung" id="nuri-kata">Yuk, hafal bareng!</p></div>
+      <div class="misi" id="misi">
+        <span class="label-misi">🚀 MISI HARI INI</span>
+        <h2 id="misi-judul">Surah An-Nas</h2>
+        <p class="ar misi-ar" dir="rtl" id="misi-ar"></p>
+        <p class="misi-arti" id="misi-arti"></p>
+        <button class="putar-nuri" id="putar-nuri"><span class="lingkar-putar">▶</span><span>🎧 Dengar Kak Nuri membaca</span></button>
+      </div>
+      <button class="tombol-anak oranye" id="btn-setor-anak"><span class="ikon-anak">🎙</span><span><b>Yuk, Hafalan Sekarang!</b><small>Dengar, ulang, lalu setor · +10 ⭐</small></span><span>›</span></button>
+      <h3 class="judul-taman">🌷 Taman Hafalanku</h3>
+      <div class="taman" id="kebun"></div>
+      <button class="tombol-anak hijau" id="btn-siram" hidden><span class="ikon-anak">💧</span><span><b id="siram-judul">Siram</b><small>Muraja'ah · +5 ⭐</small></span><span>›</span></button>
+      <div class="kartu-rajin" id="kartu-rajin"><span class="api-besar">🔥</span><div><b id="rajin-judul">0 hari rajin</b><small id="rajin-sub">Ayo mulai hari ini!</small></div></div>
+    </div>
+    <nav class="nav-bawah"></nav>
+  </section>
+
+  <section class="layar layar-anak" id="bintangku">
+    <div class="bendera"></div>
+    <div class="isi anak-isi">
+      <h1 class="anak-salam">Bintangku</h1>
+      <div class="bintang-besar"><span>⭐</span><b id="total-bintang">0</b><small>bintang terkumpul</small></div>
+      <h3 class="judul-taman">🏅 Lencana</h3>
+      <div class="grid-lencana" id="grid-lencana"></div>
+      <button class="tombol tombol-garis" id="btn-ganti-profil">👨‍👩‍👧 Ganti ke Ayah/Bunda</button>
+    </div>
+    <nav class="nav-bawah"></nav>
+  </section>
+
   <!-- Lainnya -->
   <section class="layar" id="lainnya">
     <header class="kepala kepala-pendek"><div class="pola pola-terang"></div><h1>Lainnya</h1></header>
@@ -218,6 +255,8 @@
         <button data-menu="doa"><span class="ikon-menu">🤲</span>Doa Harian</button>
         <button data-menu="husna"><span class="ikon-menu">✨</span>Asmaul Husna</button>
         <button data-menu="kalender"><span class="ikon-menu">🗓️</span>Kalender Hijriah</button>
+        <button data-menu="keluarga"><span class="ikon-menu">👨‍👩‍👧</span>Profil Keluarga</button>
+        <button data-menu="laporan"><span class="ikon-menu">📊</span>Laporan Anak</button>
       </div>
       <div class="kartu">
         <h3>Akun saya</h3>
@@ -266,5 +305,6 @@
 <script src="app.js?v=5"></script>
 <script src="hafalan.js?v=5"></script>
 <script src="ibadah.js?v=5"></script>
+<script src="anak.js?v=5"></script>
 </body>
 </html>

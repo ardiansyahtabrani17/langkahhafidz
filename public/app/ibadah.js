@@ -23,7 +23,8 @@
   $('#ibadah-kembali').addEventListener('click', () => { clearInterval(detakSholat); asal === 'beranda' ? LH.bukaBeranda() : LH.bukaTab('lainnya'); });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-menu]'); if (!b) return;
-    ({ sholat: () => LH.jadwalSholat(), doa: bukaDoa, husna: bukaHusna, kalender: bukaKalender })[b.dataset.menu]();
+    const f = ({ sholat: () => LH.jadwalSholat(), doa: bukaDoa, husna: bukaHusna, kalender: bukaKalender })[b.dataset.menu];
+    if (f) f();
   });
 
   // ================= HIJRIAH (Kemenag) =================
@@ -54,6 +55,7 @@
       simpan.set('hijri_selisih', selisih); simpan.set('hijri_cek', hari);
     } catch {}
   }
+  LH.bukaIbadah = bukaIbadah;
   LH.teksHijri = d => { const h = hijri(d || new Date()); return h ? `${h.d} ${BLN_H[h.m - 1]} ${h.y} H` : ''; };
 
   // ================= JADWAL SHOLAT =================

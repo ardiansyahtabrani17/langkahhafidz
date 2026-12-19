@@ -1,6 +1,6 @@
 // Service worker Langkah Hafidz: kerangka aplikasi tersimpan supaya cepat & bisa dibuka saat sinyal lemah.
 const VERSI = 'lh-v5';
-const KERANGKA = ['./', 'index.html', 'app.css?v=5', 'app.js?v=5', 'ibadah.js?v=5', 'data/doa.json', 'data/husna.json', 'manifest.webmanifest', 'img/ikon.svg', 'img/ikon-192.png',
+const KERANGKA = ['./', 'index.html', 'app.css?v=5', 'app.js?v=5', 'ibadah.js?v=5', 'anak.js?v=5', 'img/nuri.png', 'data/doa.json', 'data/husna.json', 'manifest.webmanifest', 'img/ikon.svg', 'img/ikon-192.png',
   'img/ilustrasi-dewasa.jpg', 'img/ilustrasi-anak.jpg', 'hafalan.js?v=5', 'data/juz30.json', 'data/surat.json'];
 
 self.addEventListener('install', e => {

@@ -24,6 +24,7 @@
   }
   async function muatState() {
     const r = await api('hafalan');
+    if (r.status === 402 && LH.keluarModeAnak) { LH.keluarModeAnak(); }
     if (r.ok) { state = r; simpan.set('state_hafalan', r); }
     else if (!state) state = simpan.get('state_hafalan', { items: [], beruntun: 0, hari_ini: 0, tanggal: new Date().toISOString().slice(0, 10) });
     return state;
@@ -45,10 +46,14 @@
       });
       ayatHafal += ayH;
       const status = hafal === 0 ? 'belum' : ulang ? 'ulang' : hafal === su.langkah.length ? 'lolos' : 'sedang';
-      if (hafal === su.langkah.length) lolos++;
+      if (status === 'lolos') lolos++;
       perSurat[su.n] = { status, persen: Math.round(ayH / su.jumlah * 100), hafal };
     }
     return { persen: Math.round(ayatHafal / totalAyat * 100), lolos, perSurat };
+  }
+  function ringkasUntuk(items, tgl) {
+    const simpanState = state; state = { ...(state || {}), items, tanggal: tgl || hariIni() };
+    try { return ringkasan(); } finally { state = simpanState; }
   }
   function langkahBerikut() {
     for (const su of J30.surat) for (let i = 0; i < su.langkah.length; i++) if (!item(su.n, i)) return { su, idx: i };
@@ -300,6 +305,7 @@
           <div class="cincin cincin-besar" style="--p:${lancar ? 100 : 60}"><span>${lancar ? '✓' : '↻'}</span></div>
           <h2 class="judul">${lancar ? (S.mode === 'hafal' ? 'Masya Allah, hafalan baru tersimpan!' : 'Masya Allah, masih lancar!') : 'Tidak apa-apa, besok kita ulang lagi.'}</h2>
           <p class="sub">${esc(labelLangkah(S.su, S.idx))} · ${S.ayat.length} ayat</p>
+          ${document.body.classList.contains('mode-anak') ? `<p class="dapat-bintang">⭐ +${S.mode === 'hafal' ? 10 : 5} bintang!</p>` : ''}
           <div class="kartu kartu-putih">
             <p class="jadwal">📅 Muraja'ah berikutnya: <b>${tglPendek(h.next)}</b></p>
             <div class="garis-jaga">${JEDA.map((d, i) => `<span class="${i < h.tahap ? 'lewat' : i === h.tahap ? 'aktif' : ''}"><b>${d}</b>hari</span>`).join('')}</div>
@@ -467,7 +473,12 @@
     let kataLompat = 0; S.ayat.forEach(a => { if (lompat.has(a.n)) kataLompat += a.w; });
     const jmlSalah = Object.keys(tanda).length + lompat.size;
     const skor = Math.max(0, Math.round((1 - (Object.keys(tanda).length + kataLompat) / totalKata) * 100));
-    return { tanda, lompat, belumSampai, berhentiDi: jauh.ayah, jmlSalah, skor, ringkas: { skor, salah: jmlSalah, lengkap: !belumSampai } };
+    const det = [];
+    lompat.forEach(n => det.push(`ayat ${n} terlompati`));
+    const nm = { wrong_word: 'kata tertukar', omitted_word: 'kata terlewat', added_word: 'kata tambahan' };
+    Object.entries(tanda).forEach(([k, v]) => det.push(`ayat ${k.split(':')[0]} ${nm[v]}`));
+    if (belumSampai) det.push(`berhenti di ayat ${jauh.ayah}`);
+    return { tanda, lompat, belumSampai, berhentiDi: jauh.ayah, jmlSalah, skor, ringkas: { skor, salah: jmlSalah, lengkap: !belumSampai, detail: [...new Set(det)].join('; ') } };
   }
 
   function gambarHasil(isi, bawah) {
@@ -490,7 +501,7 @@
           return teksAyat(a, c.lompat.has(a.n) ? 'ayat-lompat' : '', kata);
         }).join('')}
         ${catatan.length ? `<ul class="catatan-salah">${catatan.join('')}</ul>` : ''}
-        <p class="redup kecil">Pemeriksa memeriksa kata dan urutan ayat, belum menilai tajwid.</p>
+        <p class="redup kecil">Pemeriksa memeriksa kata dan urutan ayat, belum menilai tajwid.${document.body.classList.contains('mode-anak') ? ' Ayah/Bunda, dengarkan juga rekamannya ya: pemeriksa ini dilatih dengan suara dewasa.' : ''}</p>
       </div>
       ${S.rekaman ? `<button class="pil pil-tengah" id="dengar-rekaman">🔊 Dengar rekamanku</button>` : ''}`;
     bawah.hidden = false;
@@ -572,6 +583,9 @@
   $('#baca-qari').addEventListener('change', e => { qari = e.target.value; simpan.set('qari', qari); if (sedangPutar()) { const i = antrian.i; putarBaca(i); } });
   $('#baca-terjemah').addEventListener('click', () => { tampilTerjemah = !tampilTerjemah; simpan.set('terjemah', tampilTerjemah); $('#baca-isi').classList.toggle('tanpa-terjemah', !tampilTerjemah); });
   $('#baca-kembali').addEventListener('click', () => { berhenti(); LH.mushaf(); });
+
+  // Dipakai Mode Anak & Laporan
+  LH.hafalan = { data, muatState, ringkasan, ringkasUntuk, langkahBerikut, jatuhTempo, mulaiSesi, mulaiMurajaah, suratById, labelLangkah, ayatLangkah, putar, berhenti, sedangPutar, state: () => state, angkaArab };
 
   // Siapkan pemeriksa bacaan lebih awal bila sudah pernah diunduh (dari cache, cepat)
   if (simpan.get('mesin_siap')) setTimeout(siapkanMesin, 3000);

@@ -19,6 +19,7 @@
   // ---------- Bantuan ----------
   async function api(rute, data) {
     const opsi = { credentials: 'same-origin', headers: { 'X-LH': '1' } };
+    const pid = simpan.get('profil_aktif', 0); if (pid) opsi.headers['X-Profil'] = String(pid);
     if (data !== undefined) { opsi.method = 'POST'; opsi.headers['Content-Type'] = 'application/json'; opsi.body = JSON.stringify(data); }
     let res;
     try { res = await fetch(API + rute, opsi); } catch { return { ok: false, error: 'Tidak ada sambungan internet. Coba lagi ya.', offline: true }; }
@@ -158,8 +159,8 @@
     }
     anggota = r.member;
     if (pilihanMode === 'anak') {
-      const m = await api('me/mode', { mode: 'anak' });
-      if (!m.ok && m.locked) { bukaBeranda(); $('#lembar-anak').hidden = false; return; }
+      if (anggota.plans && anggota.plans.keluarga && LH.profilKeluarga) { LH.profilKeluarga(true); toast('Alhamdulillah, berhasil masuk'); return; }
+      bukaBeranda(); $('#lembar-anak').hidden = false; return;
     }
     bukaBeranda();
     toast('Alhamdulillah, berhasil masuk');
@@ -167,6 +168,7 @@
 
   // ---------- Beranda & tab ----------
   function bukaBeranda() {
+    if (document.body.classList.contains('mode-anak') && window.LH && LH.taman) { tandaiTab('taman'); return LH.taman(); }
     $('#nama-anggota').textContent = anggota && anggota.name ? anggota.name : 'Sahabat';
     $('#tanggal-hari-ini').textContent = tanggalHariIni();
     tampil('beranda');
@@ -176,7 +178,13 @@
   }
   function tandaiTab(tab) { $$('.nav-bawah button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab)); }
   const navHtml = $('#nav').innerHTML;
-  $$('.nav-bawah').forEach(n => { if (!n.id) n.innerHTML = navHtml; });
+  const navAnak = `<button data-tab="taman"><span class="emoji-nav">🏡</span>Taman</button><button data-tab="hafalan"><span class="emoji-nav">📖</span>Hafalan</button>
+    <button data-tab="setor"><span class="emoji-nav">🎙️</span>Setor</button><button data-tab="bintang"><span class="emoji-nav">⭐</span>Bintangku</button>`;
+  function aturNav() {
+    const anak = document.body.classList.contains('mode-anak');
+    $$('.nav-bawah').forEach(n => { n.innerHTML = anak ? navAnak : navHtml; });
+  }
+  aturNav();
   document.addEventListener('click', e => {
     const b = e.target.closest('.nav-bawah button'); if (!b) return;
     bukaTab(b.dataset.tab);
@@ -188,9 +196,11 @@
     else if (tab === 'hafalan') LH.peta();
     else if (tab === 'setor') LH.setorDaftar();
     else if (tab === 'mushaf') LH.mushaf();
+    else if (tab === 'taman') LH.taman();
+    else if (tab === 'bintang') LH.bintangku();
   }
 
-  window.LH = Object.assign(window.LH || {}, { api, tampil, toast, esc: s => esc(s), bukaTab, bukaBeranda, simpan, saya: () => anggota, link: () => link, perbaruiTanggal: () => { $('#tanggal-hari-ini').textContent = tanggalHariIni(); } });
+  window.LH = Object.assign(window.LH || {}, { api, tampil, toast, esc: s => esc(s), bukaTab, bukaBeranda, simpan, aturNav, tandaiTab, saya: () => anggota, link: () => link, perbaruiTanggal: () => { $('#tanggal-hari-ini').textContent = tanggalHariIni(); } });
 
   function bukaLainnya() {
     const a = anggota || {};

@@ -57,11 +57,26 @@ function otp_check(string $purpose, string $ident, string $code): array {
 // ---------- Hafalan ----------
 const JEDA_MURAJAAH = [1, 3, 7, 14, 30]; // hari, sesuai Metode 5 Langkah (Jaga)
 
-function profil_aktif(array $m): int {
+function profil_aktif(array $m, ?int $minta = null): int {
+  $minta = $minta ?? (int) ($_SERVER['HTTP_X_PROFIL'] ?? 0);
+  if ($minta > 0) {
+    $p = row('SELECT id, kind FROM profiles WHERE id = ? AND member_id = ?', [$minta, $m['id']]);
+    if ($p) {
+      if ($p['kind'] === 'anak' && !$m['plan_family']) fail('Mode Anak ada di Paket Keluarga.', 402, ['locked' => 'keluarga']);
+      return (int) $p['id'];
+    }
+  }
   $p = row("SELECT id FROM profiles WHERE member_id = ? AND kind = 'dewasa' ORDER BY id LIMIT 1", [$m['id']]);
   if ($p) return (int) $p['id'];
   q("INSERT INTO profiles (member_id, kind, name, created_at) VALUES (?, 'dewasa', ?, ?)", [$m['id'], $m['name'] ?: 'Saya', now()]);
   return (int) db()->lastInsertId();
+}
+function catat_setoran(int $pid, int $surah, int $langkah, string $jenis, string $hasil, $cek): void {
+  $skor = is_array($cek) && isset($cek['skor']) ? max(0, min(100, (int) $cek['skor'])) : null;
+  $salah = is_array($cek) && isset($cek['salah']) ? max(0, min(999, (int) $cek['salah'])) : null;
+  $detail = is_array($cek) && isset($cek['detail']) ? mb_substr((string) $cek['detail'], 0, 255) : null;
+  q('INSERT INTO setoran (profile_id, surah, langkah, jenis, hasil, skor, salah, detail, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+    [$pid, $surah, $langkah, $jenis, $hasil === 'lancar' ? 'lancar' : 'ragu', $skor, $salah, $detail, now()]);
 }
 function cek_surah(array $m, int $surah): void {
   if ($surah < 1 || $surah > 114) fail('Surat tidak dikenal.');
@@ -90,6 +105,8 @@ function hafalan_state(int $pid): array {
     'beruntun' => hitung_beruntun($pid),
     'hari_ini' => (int) (row('SELECT detik FROM aktivitas WHERE profile_id = ? AND tanggal = CURDATE()', [$pid])['detik'] ?? 0),
     'tanggal' => date('Y-m-d'),
+    'bintang' => (int) (row('SELECT COALESCE(SUM(hafal_baru * 10 + murajaah * 5), 0) b FROM aktivitas WHERE profile_id = ?', [$pid])['b'] ?? 0),
+    'profil' => $pid,
   ];
 }
 
@@ -190,6 +207,7 @@ switch ("$method $route") {
     else q('INSERT INTO hafalan (profile_id, surah, langkah, tahap, kurang, next_review, last_review, learned_at, updated_at) VALUES (?,?,?,0,?,?,CURDATE(),?,?)',
       [$pid, $surah, $langkah, $ragu ? 1 : 0, $next, now(), now()]);
     catat_aktivitas($pid, (int) ($b['detik'] ?? 0), $ada ? 0 : 1, 0);
+    catat_setoran($pid, $surah, $langkah, 'hafal', $ragu ? 'ragu' : 'lancar', $b['cek'] ?? null);
     lh_json(['ok' => true, 'next' => $next] + hafalan_state($pid));
   }
 
@@ -205,6 +223,7 @@ switch ("$method $route") {
     $next = date('Y-m-d', strtotime("+$jeda day"));
     q('UPDATE hafalan SET tahap = ?, kurang = ?, next_review = ?, last_review = CURDATE(), jumlah_ulang = jumlah_ulang + 1, updated_at = ? WHERE id = ?', [$tahap, $kurang, $next, now(), $h['id']]);
     catat_aktivitas($pid, (int) ($b['detik'] ?? 0), 0, 1);
+    catat_setoran($pid, $surah, $langkah, 'murajaah', ($b['hasil'] ?? '') === 'lancar' ? 'lancar' : 'ragu', $b['cek'] ?? null);
     lh_json(['ok' => true, 'next' => $next] + hafalan_state($pid));
   }
 
@@ -212,6 +231,51 @@ switch ("$method $route") {
     $m = require_member();
     catat_aktivitas(profil_aktif($m), (int) (body()['detik'] ?? 0), 0, 0);
     lh_json(['ok' => true]);
+  }
+
+
+  // ================= PROFIL KELUARGA =================
+  case 'GET profil': {
+    $m = require_member(); profil_aktif($m, 0);
+    lh_json(['ok' => true, 'keluarga' => (bool) $m['plan_family'],
+      'profil' => q('SELECT id, kind, name, umur, avatar FROM profiles WHERE member_id = ? ORDER BY kind, id', [$m['id']])->fetchAll()]);
+  }
+
+  case 'POST profil/simpan': {
+    $m = require_member(); $b = body();
+    if (!$m['plan_family']) fail('Profil anak ada di Paket Keluarga.', 402, ['locked' => 'keluarga']);
+    $nama = trim(mb_substr((string) ($b['nama'] ?? ''), 0, 40)); if ($nama === '') fail('Nama anak belum diisi.');
+    $umur = isset($b['umur']) && $b['umur'] !== '' ? max(2, min(17, (int) $b['umur'])) : null;
+    $avatar = in_array($b['avatar'] ?? '', ['putra', 'putri', 'balita-putra', 'balita-putri'], true) ? $b['avatar'] : 'putra';
+    $id = (int) ($b['id'] ?? 0);
+    if ($id) {
+      row("SELECT id FROM profiles WHERE id = ? AND member_id = ? AND kind = 'anak'", [$id, $m['id']]) ?: fail('Profil tidak ditemukan.');
+      q('UPDATE profiles SET name = ?, umur = ?, avatar = ? WHERE id = ?', [$nama, $umur, $avatar, $id]);
+    } else {
+      if ((int) row("SELECT COUNT(*) n FROM profiles WHERE member_id = ? AND kind = 'anak'", [$m['id']])['n'] >= 5) fail('Maksimal 5 profil anak.');
+      q("INSERT INTO profiles (member_id, kind, name, umur, avatar, created_at) VALUES (?, 'anak', ?, ?, ?, ?)", [$m['id'], $nama, $umur, $avatar, now()]);
+      $id = (int) db()->lastInsertId();
+    }
+    lh_json(['ok' => true, 'id' => $id]);
+  }
+
+  case 'POST profil/hapus': {
+    $m = require_member();
+    $id = (int) (body()['id'] ?? 0);
+    row("SELECT id FROM profiles WHERE id = ? AND member_id = ? AND kind = 'anak'", [$id, $m['id']]) ?: fail('Profil tidak ditemukan.');
+    foreach (['hafalan', 'aktivitas', 'setoran'] as $t) q("DELETE FROM $t WHERE profile_id = ?", [$id]);
+    q('DELETE FROM profiles WHERE id = ?', [$id]);
+    lh_json(['ok' => true]);
+  }
+
+  case 'GET laporan': {
+    $m = require_member();
+    $pid = profil_aktif($m, (int) ($_GET['profil'] ?? 0));
+    $p = row('SELECT id, kind, name, umur, avatar FROM profiles WHERE id = ?', [$pid]);
+    lh_json(['ok' => true, 'profil' => $p] + hafalan_state($pid) + [
+      'harian' => q('SELECT tanggal, detik, hafal_baru, murajaah FROM aktivitas WHERE profile_id = ? AND tanggal > DATE_SUB(CURDATE(), INTERVAL 7 DAY) ORDER BY tanggal', [$pid])->fetchAll(),
+      'setoran' => q('SELECT surah, langkah, jenis, hasil, skor, salah, detail, created_at FROM setoran WHERE profile_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL 7 DAY) ORDER BY id DESC LIMIT 200', [$pid])->fetchAll(),
+    ]);
   }
 
   // ================= ADMIN =================

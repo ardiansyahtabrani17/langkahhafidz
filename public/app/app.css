@@ -340,3 +340,74 @@ button.kartu-sholat{width:100%;border:0;text-align:left;cursor:pointer;font:inhe
 .sel.hari-ini{background:var(--hijau)}.sel.hari-ini b,.sel.hari-ini i{color:#fff}
 .titik-legenda{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle}
 .titik-legenda.emas{background:#FFF0CC;box-shadow:inset 0 0 0 1.5px var(--emas)}.titik-legenda.hijau{background:#E3F0E9}
+
+/* ===== Mode Anak (v5) ===== */
+body.mode-anak{--anak-biru:#6EC3F4;--anak-kuning:#FFD166;--anak-oranye:#FF8A65}
+.layar-anak{background:#FFF9EE}
+.bendera{position:absolute;top:0;left:0;right:0;height:26px;pointer-events:none;opacity:.8;
+  background:conic-gradient(from 150deg at 50% 0,#FF8A65 0 60deg,transparent 0) 0 0/80px 26px repeat-x,conic-gradient(from 150deg at 50% 0,#6EC3F4 0 60deg,transparent 0) 20px 0/80px 26px repeat-x,
+  conic-gradient(from 150deg at 50% 0,#FFD166 0 60deg,transparent 0) 40px 0/80px 26px repeat-x,conic-gradient(from 150deg at 50% 0,#8BD17C 0 60deg,transparent 0) 60px 0/80px 26px repeat-x}
+.anak-isi{padding:44px 18px 110px}
+.anak-atas{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.anak-salam{font-size:27px;font-weight:800;margin:0;line-height:1.2}
+.anak-sub{margin:4px 0 0!important;font-size:16px}
+.lencana-bintang{flex:none;background:var(--anak-kuning,#FFD166);border:2px solid #F2B84B;border-radius:99px;padding:8px 14px;font-weight:800;font-size:18px}
+.nuri-baris{display:flex;align-items:center;gap:6px;margin:6px 0 10px}
+.nuri{width:110px;height:auto;flex:none;animation:goyang-nuri 3s ease-in-out infinite;transform-origin:bottom center}
+@keyframes goyang-nuri{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg)}}
+.gelembung{position:relative;background:#fff;border:2px solid #F1E4C8;border-radius:18px;padding:12px 14px;margin:0;font-size:17px;font-weight:600}
+.gelembung::before{content:"";position:absolute;left:-10px;top:50%;margin-top:-8px;border:8px solid transparent;border-right-color:#F1E4C8;border-left:0}
+.misi{position:relative;background:#EAF6EF;border:2.5px solid #FFB199;border-radius:22px;padding:30px 16px 16px;margin:14px 0 14px;box-shadow:0 4px 0 #FFD3C4}
+.label-misi{position:absolute;top:-16px;left:14px;background:var(--anak-biru,#6EC3F4);color:#06324a;font-weight:800;font-size:14px;padding:6px 14px;border-radius:99px;border:2px solid #fff}
+.misi h2{margin:0 0 6px;font-size:21px}
+.misi-ar{font-size:26px;line-height:2;margin:0 0 4px;text-align:right}
+.misi-arti{font-size:15px;margin:0 0 12px;color:var(--redup)}
+.putar-nuri{display:flex;align-items:center;gap:12px;width:100%;background:#DDF0FC;border:2px solid var(--anak-biru,#6EC3F4);border-radius:99px;padding:8px 16px 8px 8px;font:inherit;font-weight:700;font-size:16px;cursor:pointer;color:var(--tinta)}
+.lingkar-putar{width:46px;height:46px;border-radius:50%;background:#3C9AD6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+.tombol-anak{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:20px;padding:14px 16px;color:#fff;cursor:pointer;font:inherit;text-align:left;margin-bottom:12px}
+.tombol-anak b{display:block;font-size:19px}.tombol-anak small{font-size:14px;opacity:.95}
+.tombol-anak>span:nth-child(2){flex:1}.tombol-anak>span:last-child{font-size:28px}
+.tombol-anak.oranye{background:var(--anak-oranye,#FF8A65);box-shadow:0 5px 0 #E06A45}
+.tombol-anak.hijau{background:var(--hijau);box-shadow:0 5px 0 #0A4237}
+.tombol-anak:active{transform:translateY(3px);box-shadow:none}
+.tombol-anak[hidden]{display:none}
+.ikon-anak{font-size:30px}
+.judul-taman{font-size:19px;margin:10px 0 10px}
+.taman{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:linear-gradient(#DFF1D7,#BFE1A8);border:3px solid #fff;box-shadow:0 0 0 1.5px #E3D9C3;border-radius:22px;padding:16px 10px 12px;margin-bottom:14px}
+.tanaman{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;cursor:pointer;font:inherit;padding:4px 0}
+.ikon-tanaman{font-size:44px;line-height:1.1;filter:drop-shadow(0 2px 0 rgba(0,0,0,.08))}
+.t-belum .ikon-tanaman{font-size:30px;margin:10px 0 4px}
+.papan{background:#D9A86C;color:#4A2E12;border:2px solid #B8844A;border-radius:8px;padding:2px 8px;font-size:12.5px;font-weight:800;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.t-ulang .papan{background:#F3B48F;border-color:#D98656}
+.kartu-rajin{display:flex;align-items:center;gap:14px;background:#fff;border:2px solid #F1E4C8;border-radius:18px;padding:14px 16px}
+.api-besar{font-size:38px}.kartu-rajin b{display:block;font-size:18px}.kartu-rajin small{color:var(--redup);font-size:14px}
+.bintang-besar{display:flex;flex-direction:column;align-items:center;background:var(--anak-kuning,#FFD166);border-radius:24px;padding:20px;margin:16px 0;box-shadow:0 5px 0 #F2B84B}
+.bintang-besar span{font-size:56px;line-height:1}.bintang-besar b{font-size:44px}.bintang-besar small{font-size:16px;font-weight:600}
+.grid-lencana{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.lencana{display:flex;flex-direction:column;align-items:center;text-align:center;background:#fff;border:2px dashed #E3D9C3;border-radius:16px;padding:12px 6px;opacity:.6}
+.lencana span{font-size:32px}.lencana small{font-size:12.5px;font-weight:700;line-height:1.25;margin-top:4px}
+.lencana.dapat{opacity:1;border-style:solid;border-color:var(--anak-kuning,#FFD166);background:#FFFBEA}
+.emoji-nav{font-size:24px;line-height:1.2}
+body.mode-anak .nav-bawah button.on{color:#E06A45}
+.dapat-bintang{font-size:22px;font-weight:800;color:#C98A12;margin:4px 0 12px}
+/* Profil keluarga & laporan */
+.baris-profil{display:flex;align-items:center;gap:12px;background:#fff;border:1.5px solid var(--mint-garis);border-radius:14px;padding:12px;margin-bottom:10px}
+.baris-profil.aktif{border-color:var(--hijau);background:#F2FAF6}
+.avatar{font-size:34px;width:48px;height:48px;border-radius:50%;background:#FFF3D6;display:flex;align-items:center;justify-content:center;flex:none}
+.pil-hijau{background:var(--hijau);color:#fff;border-color:var(--hijau)}
+.baris-profil.aktif .pil-hijau{background:#fff;color:var(--hijau)}
+.pilih-avatar{display:flex;gap:10px}
+.pilih-avatar button{font-size:34px;width:60px;height:60px;border-radius:16px;border:2px solid var(--mint-garis);background:#fff;cursor:pointer}
+.pilih-avatar button.on{border-color:var(--hijau);background:var(--mint)}
+#f-anak .tombol-garis{margin-top:10px}
+.kunci-keluarga{text-align:center}.kunci-keluarga img{width:220px;-webkit-mask-image:radial-gradient(ellipse 62% 60% at 50% 50%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 62% 60% at 50% 50%,#000 70%,transparent 100%)}
+.tiga-angka{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.tiga-angka div{background:var(--mint);border:1.5px solid var(--mint-garis);border-radius:14px;padding:14px 6px;text-align:center;display:flex;flex-direction:column}
+.tiga-angka b{font-size:30px;line-height:1.1}.tiga-angka span{font-size:13.5px;color:var(--redup)}
+.grafik{display:flex;align-items:flex-end;gap:8px;height:150px;padding-top:8px}
+.batang-wrap{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+.batang{display:block;width:70%;background:var(--hijau);border-radius:8px 8px 3px 3px;min-height:3px}
+.batang.hari-ini{background:var(--emas)}
+.nilai-batang{font-size:11px;color:var(--redup)}.batang-wrap small{font-size:13px;color:var(--redup)}
+.catatan-oranye{background:#FDEEE3;border-color:#F3C9A8;border-left:5px solid var(--cek)}
+.catatan-hijau{background:#EAF6EF;border-left:5px solid var(--benar)}
