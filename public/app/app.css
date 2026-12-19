@@ -297,3 +297,46 @@ button,input{font:inherit;color:inherit}
 .pil-tengah{flex:none;margin:0 auto}
 #sesi .jaga{text-align:center}
 #sesi .jaga .judul{font-size:24px}
+
+/* ===== Menu ibadah (v5) ===== */
+button.kartu-sholat{width:100%;border:0;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.ks-teks{flex:1;min-width:0}
+.kartu-sholat .panah{font-size:26px;color:var(--redup)}
+.grid-menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.grid-menu button{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:1.5px solid var(--mint-garis);border-radius:var(--radius);padding:18px 8px;font-size:16px;font-weight:700;cursor:pointer;color:var(--tinta)}
+.grid-menu button:active{background:var(--mint)}
+.ikon-menu{font-size:34px;line-height:1}
+#ibadah .konten{padding-top:8px}
+.kartu-hijau{background:var(--hijau);color:#fff;border:0;text-align:center}
+.daftar-waktu{padding:6px 18px}
+.baris-waktu{display:flex;justify-content:space-between;padding:12px 4px;border-bottom:1px solid #EFE7D6;font-size:18px}
+.baris-waktu:last-child{border:0}
+.baris-waktu b{font-variant-numeric:tabular-nums}
+.baris-waktu.aktif{color:var(--hijau);font-weight:800;background:var(--mint);margin:0 -12px;padding:12px 16px;border-radius:10px}
+.kartu-doa{background:#fff;border:1.5px solid var(--mint-garis);border-radius:14px;padding:0 16px;margin-bottom:10px}
+.kartu-doa summary{padding:16px 0;font-weight:700;font-size:17px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px}
+.kartu-doa summary::after{content:"›";transform:rotate(90deg);color:var(--redup);font-size:22px;line-height:1}
+.kartu-doa[open] summary::after{transform:rotate(-90deg)}
+.kartu-doa summary::-webkit-details-marker{display:none}
+.doa-ar{font-size:27px;line-height:2.1;text-align:right;margin:0 0 8px}
+.kartu-doa .terjemah{padding-bottom:16px}
+.grid-husna{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kartu-husna{position:relative;background:#fff;border:1.5px solid var(--mint-garis);border-radius:14px;padding:14px 10px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.kartu-husna strong{font-size:15px}.kartu-husna>span:last-child{font-size:13.5px;color:var(--redup);line-height:1.35}
+.no-husna{position:absolute;top:8px;left:10px;font-size:12px;color:var(--emas);font-weight:800}
+.husna-ar{font-size:30px;margin:4px 0;color:var(--hijau)}
+.kal-kepala{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.kal-kepala div{text-align:center;display:flex;flex-direction:column}.kal-kepala strong{font-size:20px}.kal-kepala span{font-size:14px;color:var(--hijau);font-weight:600}
+.kal-kepala .ikon-tombol{background:#fff;border:1.5px solid var(--mint-garis)}
+.kalender{padding:12px 8px}
+.kal-hari,.kal-grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.kal-hari span{font-size:12px;color:var(--redup);font-weight:700;padding-bottom:6px}
+.kal-hari span:nth-child(6){color:var(--hijau)}
+.sel{display:flex;flex-direction:column;align-items:center;padding:6px 0;border-radius:10px;margin:1px}
+.sel b{font-size:16px}.sel i{font-style:normal;font-size:11px;color:var(--emas);font-weight:700}
+.sel.jumat b{color:var(--hijau)}
+.sel.bidh{background:#E3F0E9}
+.sel.penting{background:#FFF0CC;box-shadow:inset 0 0 0 1.5px var(--emas)}
+.sel.hari-ini{background:var(--hijau)}.sel.hari-ini b,.sel.hari-ini i{color:#fff}
+.titik-legenda{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle}
+.titik-legenda.emas{background:#FFF0CC;box-shadow:inset 0 0 0 1.5px var(--emas)}.titik-legenda.hijau{background:#E3F0E9}

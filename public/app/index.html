@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <div id="app">
@@ -117,10 +117,10 @@
       <p class="tanggal" id="tanggal-hari-ini"></p>
     </header>
     <div class="konten">
-      <div class="kartu-sholat">
+      <button class="kartu-sholat" id="kartu-sholat">
         <svg viewBox="0 0 48 40" width="54" height="46" fill="none" stroke="#D4A24C" stroke-width="2" stroke-linejoin="round"><path d="M14 38V22c0-6 10-8 10-14 0 6 10 8 10 14v16M4 38V16l3-4 3 4v22M38 38V16l3-4 3 4v22M2 38h44M20 38v-7a4 4 0 018 0v7"/></svg>
-        <div><strong>Jadwal sholat</strong><span>Disiapkan di tahap berikutnya</span></div>
-      </div>
+        <div class="ks-teks"><strong id="sholat-judul">Jadwal sholat</strong><span id="sholat-info">Ketuk untuk memilih kota</span></div><span class="panah">›</span>
+      </button>
       <div class="kartu" id="kartu-sesi">
         <h2>Sesi Hari Ini · 20 menit</h2>
         <p id="sesi-info">Memuat…</p>
@@ -213,6 +213,12 @@
   <section class="layar" id="lainnya">
     <header class="kepala kepala-pendek"><div class="pola pola-terang"></div><h1>Lainnya</h1></header>
     <div class="konten">
+      <div class="grid-menu">
+        <button data-menu="sholat"><span class="ikon-menu">🕌</span>Jadwal Sholat</button>
+        <button data-menu="doa"><span class="ikon-menu">🤲</span>Doa Harian</button>
+        <button data-menu="husna"><span class="ikon-menu">✨</span>Asmaul Husna</button>
+        <button data-menu="kalender"><span class="ikon-menu">🗓️</span>Kalender Hijriah</button>
+      </div>
       <div class="kartu">
         <h3>Akun saya</h3>
         <p id="akun-info" class="redup"></p>
@@ -225,6 +231,16 @@
       <p class="catatan">Langkah Hafidz · versi demo</p>
     </div>
     <nav class="nav-bawah"></nav>
+  </section>
+
+  <!-- Menu ibadah (satu layar, isi berganti) -->
+  <section class="layar" id="ibadah">
+    <div class="sesi-atas baca-atas">
+      <button class="ikon-tombol" id="ibadah-kembali" aria-label="Kembali">←</button>
+      <h1 id="ibadah-judul">Ibadah</h1>
+      <span style="width:44px"></span>
+    </div>
+    <div class="konten" id="ibadah-isi"></div>
   </section>
 
   <!-- Halaman yang belum dibangun -->
@@ -247,7 +263,8 @@
 
   <div class="toast" id="toast" role="status"></div>
 </div>
-<script src="app.js?v=4"></script>
-<script src="hafalan.js?v=4"></script>
+<script src="app.js?v=5"></script>
+<script src="hafalan.js?v=5"></script>
+<script src="ibadah.js?v=5"></script>
 </body>
 </html>

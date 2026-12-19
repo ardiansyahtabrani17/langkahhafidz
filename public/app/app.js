@@ -46,6 +46,7 @@
       const bulan = ['Muharram', 'Safar', "Rabi'ul Awal", "Rabi'ul Akhir", 'Jumadil Awal', 'Jumadil Akhir', 'Rajab', "Sya'ban", 'Ramadhan', 'Syawal', "Dzulqa'dah", 'Dzulhijjah'];
       hijri = ` · ${g('day')} ${bulan[g('month') - 1]} ${g('year')} H`;
     } catch {}
+    if (window.LH && LH.teksHijri) { const h = LH.teksHijri(d); if (h) hijri = ' · ' + h; }
     return masehi + hijri;
   }
 
@@ -171,6 +172,7 @@
     tampil('beranda');
     tandaiTab('beranda');
     if (window.LH && LH.beranda) LH.beranda();
+    if (window.LH && LH.kartuSholat) LH.kartuSholat();
   }
   function tandaiTab(tab) { $$('.nav-bawah button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab)); }
   const navHtml = $('#nav').innerHTML;
@@ -188,7 +190,7 @@
     else if (tab === 'mushaf') LH.mushaf();
   }
 
-  window.LH = Object.assign(window.LH || {}, { api, tampil, toast, esc: s => esc(s), bukaTab, bukaBeranda, simpan, saya: () => anggota, link: () => link });
+  window.LH = Object.assign(window.LH || {}, { api, tampil, toast, esc: s => esc(s), bukaTab, bukaBeranda, simpan, saya: () => anggota, link: () => link, perbaruiTanggal: () => { $('#tanggal-hari-ini').textContent = tanggalHariIni(); } });
 
   function bukaLainnya() {
     const a = anggota || {};
