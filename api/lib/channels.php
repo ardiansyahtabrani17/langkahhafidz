@@ -123,6 +123,8 @@ function mime_word(string $s): string { return preg_match('/[^\x20-\x7e]/', $s) 
 function smtp_send(string $from, string $to, string $headers, string $body, ?string $host = null, ?int $port = null, bool $auth = true): array {
   $host = $host ?? setting('smtp_host', 'localhost'); $port = $port ?? (int) setting('smtp_port', 465);
   if (!function_exists('stream_socket_client')) return [false, 'Fungsi socket dimatikan di hosting'];
+  // Nama server yang tidak terdaftar di DNS (mis. mail.<subdomain>) -> pakai server mail di hosting ini sendiri
+  if ($host !== 'localhost' && !filter_var($host, FILTER_VALIDATE_IP) && gethostbyname($host) === $host) $host = 'localhost';
   $user = setting('smtp_user', $from); $pass = setting('smtp_pass', '');
   $fp = @stream_socket_client(($port === 465 ? 'ssl://' : 'tcp://') . "$host:$port", $en, $es, 10,
     STREAM_CLIENT_CONNECT, stream_context_create(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]));
