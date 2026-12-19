@@ -188,7 +188,7 @@
     else if (tab === 'mushaf') LH.mushaf();
   }
 
-  window.LH = Object.assign(window.LH || {}, { api, tampil, toast, esc: s => esc(s), bukaTab, bukaBeranda, simpan, saya: () => anggota });
+  window.LH = Object.assign(window.LH || {}, { api, tampil, toast, esc: s => esc(s), bukaTab, bukaBeranda, simpan, saya: () => anggota, link: () => link });
 
   function bukaLainnya() {
     const a = anggota || {};
@@ -207,8 +207,15 @@
   // ---------- Lembar Mode Anak ----------
   $('#btn-pakai-dewasa').addEventListener('click', () => { $('#lembar-anak').hidden = true; pilihanMode = 'dewasa'; simpan.set('mode_pilihan', 'dewasa'); });
   $('#lembar-anak').addEventListener('click', e => { if (e.target.id === 'lembar-anak') $('#lembar-anak').hidden = true; });
-  if (LINK_KELUARGA) $('#link-keluarga').href = LINK_KELUARGA; else $('#link-keluarga').addEventListener('click', e => { e.preventDefault(); toast('Halaman Paket Keluarga sedang disiapkan'); });
-  if (LINK_BELI) $('#link-beli').href = LINK_BELI; else $('#link-beli-wrap').hidden = true;
+  const link = { beli: LINK_BELI, keluarga: LINK_KELUARGA, upgrade: '' };
+  $('#link-keluarga').addEventListener('click', e => { if (!link.keluarga) { e.preventDefault(); toast('Halaman Paket Keluarga sedang disiapkan'); } });
+  $('#link-beli-wrap').hidden = true;
+  api('publik').then(r => {
+    if (!r.ok) return;
+    link.beli = r.link_beli || ''; link.keluarga = r.link_keluarga || ''; link.upgrade = r.link_upgrade || '';
+    if (link.beli) { $('#link-beli').href = link.beli; $('#link-beli-wrap').hidden = false; }
+    if (link.keluarga) $('#link-keluarga').href = link.keluarga;
+  });
 
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 

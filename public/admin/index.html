@@ -77,7 +77,7 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
     <div class="kanan"><span id="admin-email" class="sembunyi-hp"></span><button id="keluar">Keluar</button></div></div>
   <nav class="tab" id="tab">
     <button data-p="ringkasan" class="on">Ringkasan</button><button data-p="anggota">Anggota</button>
-    <button data-p="pengaturan">Pengaturan</button><button data-p="log">Log Pesan</button>
+    <button data-p="pesanan">Pesanan</button><button data-p="pengaturan">Pengaturan</button><button data-p="log">Log Pesan</button>
   </nav>
   <main>
     <section class="panel on" id="p-ringkasan">
@@ -124,8 +124,17 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
         </div>
 
         <h2 style="margin-top:26px">Scalev</h2>
-        <div class="form"><div class="penuh"><label for="s-scalev_webhook_secret">Webhook secret</label><input id="s-scalev_webhook_secret" name="scalev_webhook_secret" autocomplete="off">
-          <div class="bantu">Dipakai di Tahap 5 untuk mengaktifkan akses otomatis setelah pembeli membayar.</div></div></div>
+        <div class="form">
+          <div class="penuh"><label for="s-scalev_webhook_secret">Signing Secret webhook</label><input id="s-scalev_webhook_secret" name="scalev_webhook_secret" autocomplete="off" placeholder="Salin dari Scalev → Settings → Developers → Webhooks">
+            <div class="bantu">URL webhook ada di menu <b>Pesanan</b>. Tanpa secret yang cocok, pesanan tidak diproses.</div></div>
+          <div class="penuh"><label for="s-scalev_variant_juz30">ID varian produk utama (Rp95.000)</label><input id="s-scalev_variant_juz30" name="scalev_variant_juz30" placeholder="variant_xxxx (pisahkan koma bila lebih dari satu)"></div>
+          <div><label for="s-scalev_variant_juz29">ID varian Upgrade Juz 1–29 (Rp20.000)</label><input id="s-scalev_variant_juz29" name="scalev_variant_juz29" placeholder="variant_xxxx"></div>
+          <div><label for="s-scalev_variant_keluarga">ID varian Paket Keluarga (Rp45.000)</label><input id="s-scalev_variant_keluarga" name="scalev_variant_keluarga" placeholder="variant_xxxx"></div>
+          <div class="penuh bantu">Kalau ID varian dikosongkan, produk dikenali dari namanya: mengandung "Keluarga" → Paket Keluarga, "Juz 1-29" → Upgrade, "Langkah Hafidz"/"Hafalan" → paket utama. ID varian terlihat di menu Pesanan setelah ada pesanan masuk.</div>
+          <div class="penuh"><label for="s-link_beli">Link halaman beli (paket utama)</label><input id="s-link_beli" name="link_beli" placeholder="https://…"></div>
+          <div><label for="s-link_upgrade">Link beli Upgrade Juz 1–29</label><input id="s-link_upgrade" name="link_upgrade" placeholder="https://…"></div>
+          <div><label for="s-link_keluarga">Link beli Paket Keluarga</label><input id="s-link_keluarga" name="link_keluarga" placeholder="https://…"></div>
+        </div>
 
         <p class="redup kecil">Token & password disimpan terenkripsi. Setelah disimpan, hanya 4 karakter terakhir yang tampil. Biarkan apa adanya kalau tidak ingin mengubah.</p>
         <div class="kaki"><button class="tombol">Simpan pengaturan</button></div>
@@ -135,6 +144,14 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
         <div class="baris"><input id="t-email" placeholder="Email tujuan"><button class="tombol garis" id="b-t-email">Tes email</button></div>
         <p class="redup kecil" id="hasil-tes" style="margin:0"></p>
       </div>
+    </section>
+
+    <section class="panel" id="p-pesanan">
+      <div class="kartu"><h2>Webhook Scalev</h2>
+        <p class="kecil" style="margin:0 0 8px">Tempel URL ini di Scalev → Settings → Developers → Webhooks. Pilih event <b>order.created</b>, <b>order.updated</b> dan <b>payment.received</b>.</p>
+        <div class="baris" style="margin:0"><input id="url-webhook" readonly><button class="tombol garis" id="salin-webhook">Salin</button></div></div>
+      <div class="kartu"><h2>Pesanan masuk</h2><div style="overflow-x:auto"><table><thead><tr><th>Waktu</th><th>Pembeli</th><th>Produk</th><th>Bayar</th><th>Akses</th></tr></thead><tbody id="tabel-pesanan"></tbody></table></div></div>
+      <div class="kartu"><h2>50 event terakhir</h2><div style="overflow-x:auto"><table><thead><tr><th>Waktu</th><th>Event</th><th>Pesanan</th><th>Hasil</th></tr></thead><tbody id="tabel-event"></tbody></table></div></div>
     </section>
 
     <section class="panel" id="p-log">
@@ -204,7 +221,7 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
   function buka(p) {
     $$('#tab button').forEach(x => x.classList.toggle('on', x.dataset.p === p));
     $$('.panel').forEach(x => x.classList.toggle('on', x.id === 'p-' + p));
-    ({ ringkasan: muatRingkasan, anggota: muatAnggota, pengaturan: muatSetelan, log: muatLog })[p]();
+    ({ ringkasan: muatRingkasan, anggota: muatAnggota, pesanan: muatPesanan, pengaturan: muatSetelan, log: muatLog })[p]();
   }
 
   async function muatRingkasan() {
@@ -277,10 +294,32 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
   $('#b-t-email').onclick = async () => { $('#hasil-tes').textContent = 'Mengirim…'; const r = await api('admin/test/email', { email: $('#t-email').value });
     $('#hasil-tes').textContent = r.ok ? 'Email terkirim. Cek kotak masuk (dan folder spam).' : 'Gagal: ' + (r.error || ''); };
 
+  // ---- Pesanan ----
+  async function muatPesanan() {
+    const r = await api('admin/orders'); if (!r.ok) return;
+    $('#url-webhook').value = r.webhook_url;
+    const nPaket = { juz30: 'Juz 30', juz29: 'Juz 1–29', keluarga: 'Keluarga' };
+    $('#tabel-pesanan').innerHTML = r.orders.map(o => {
+      const produk = (JSON.parse(o.produk || '[]') || []).map(p => `${esc(p.nama)}<br><span class="redup kecil">${esc(p.variant)}</span>`).join('<br>') || '<span class="redup">—</span>';
+      const akses = o.granted_at ? `<span class="pil ya">✓ ${esc((o.paket || '').split(',').map(x => nPaket[x] || x).join(', '))}</span>`
+        : `<span class="kecil redup">${esc(o.catatan || 'Menunggu pembayaran')}</span><br><button class="tombol garis kecil" data-akses="${esc(o.id)}" style="margin-top:6px;padding:6px 10px">Beri akses</button>`;
+      return `<tr><td>${tgl(o.created_at)}<br><span class="redup kecil">${esc(o.order_code)}</span></td><td>${esc(o.name)}<br><span class="kecil">${esc(hp(o.phone))} ${esc(o.email || '')}</span></td>
+        <td>${produk}</td><td>${esc(o.payment_status || '')}</td><td>${akses}</td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="redup">Belum ada pesanan dari Scalev.</td></tr>';
+    $('#tabel-event').innerHTML = r.events.map(e => `<tr><td>${tgl(e.received_at)}</td><td>${esc(e.event)}</td><td>${esc(e.order_ref)}</td><td>${esc(e.hasil)}</td></tr>`).join('') || '<tr><td colspan="4" class="redup">Belum ada event.</td></tr>';
+  }
+  $('#salin-webhook').onclick = () => { navigator.clipboard.writeText($('#url-webhook').value).then(() => toast('URL disalin')); };
+  $('#tabel-pesanan').onclick = async e => {
+    const b = e.target.closest('[data-akses]'); if (!b) return;
+    if (!confirm('Beri akses untuk pesanan ini? Gunakan bila pembayaran sudah Anda cek manual.')) return;
+    const r = await api('admin/orders/akses', { id: b.dataset.akses, paksa: true });
+    toast(r.ok ? r.hasil : r.error); muatPesanan();
+  };
+
   // ---- Log ----
   async function muatLog() {
     const r = await api('admin/logs'); if (!r.ok) return;
-    const untuk = { otp: 'Kode masuk', admin: 'Kode admin', test: 'Tes' };
+    const untuk = { otp: 'Kode masuk', admin: 'Kode admin', test: 'Tes', sambutan: 'Sambutan pembeli' };
     $('#tabel-log').innerHTML = r.logs.map(l => `<tr><td>${tgl(l.created_at)}</td><td>${l.channel === 'wa' ? 'WhatsApp' : 'Email'} · ${esc(l.provider)}</td><td>${esc(l.channel === 'wa' ? hp(l.target) : l.target)}</td><td>${untuk[l.purpose] || esc(l.purpose)}</td>
       <td>${l.ok == 1 ? '<span class="pil ya">Terkirim</span>' : '<span class="pil mati">Gagal</span> <span class="kecil redup">' + esc(l.error) + '</span>'}</td></tr>`).join('')
       || '<tr><td colspan="5" class="redup">Belum ada pesan.</td></tr>';

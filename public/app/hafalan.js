@@ -131,7 +131,7 @@
     const its = state.items.filter(x => x.surah === su.n).sort((a, b) => a.next < b.next ? -1 : 1);
     mulaiMurajaah(its[0]);
   });
-  $('#kartu-juz29').addEventListener('click', () => toast('Upgrade Juz 1–29 segera tersedia'));
+  $('#kartu-juz29').addEventListener('click', () => { const l = LH.link && LH.link().upgrade; if (l) window.open(l, '_blank', 'noopener'); else toast('Upgrade Juz 1–29 segera tersedia'); });
 
   // ================= SETOR (daftar) =================
   LH.setorDaftar = async () => {
@@ -188,7 +188,7 @@
   // ================= SESI =================
   let S = null, timer = null;
   function mulaiSesi(mode, su, idx) {
-    S = { mode, su, idx, ayat: ayatLangkah(su, idx), langkah: mode === 'hafal' ? 1 : 4, i: 0, ronde: 1, ulang: simpan.get('ulang', 3), mulai: Date.now(), rekaman: null, intip: new Set(), hasil: null };
+    S = { mode, su, idx, ayat: ayatLangkah(su, idx), langkah: mode === 'hafal' ? 1 : 4, i: 0, ronde: 1, ulang: simpan.get('ulang', 3), mulai: Date.now(), rekaman: null, intip: new Set(), hasil: null, cek: null };
     $('#sesi-judul').textContent = (mode === 'hafal' ? 'Sesi Hafal · ' : 'Muraja\'ah · ') + labelLangkah(su, idx);
     $('#stepper').hidden = mode !== 'hafal';
     clearInterval(timer);
@@ -205,21 +205,24 @@
     tutupSesi();
   });
   function tutupSesi() {
-    berhenti(); hentikanRekam();
+    berhenti(); batalkanSetor();
     if (S && S.langkah < 5 && detikSesi() > 60) api('aktivitas', { detik: detikSesi() });
     clearInterval(timer); S = null;
     LH.bukaBeranda();
   }
-  function keLangkah(n) { berhenti(); S.langkah = n; S.i = 0; S.ronde = 1; gambarSesi(); window.scrollTo(0, 0); }
+  function keLangkah(n) { berhenti(); S.langkah = n; S.i = 0; S.ronde = 1; gambarSesi(); }
 
-  function teksAyat(a, cls = '') { return `<p class="ar ayat ${cls}" dir="rtl">${esc(a.ar)} <span class="nomor-ayat">﴿${angkaArab(a.n)}﴾</span></p>`; }
+  function teksAyat(a, cls = '', kata = null) {
+    const isi = kata ? kata : esc(a.ar);
+    return `<p class="ar ayat ${cls}" dir="rtl" data-ayat="${a.n}">${isi} <span class="nomor-ayat">﴿${angkaArab(a.n)}﴾</span></p>`;
+  }
 
-  function kontrolAudio(labelPutar = '▶') {
-    return `<div class="kartu kartu-putih kontrol-audio">
+  function kontrolAudio() {
+    return `<div class="kontrol-audio">
       <select class="pilih-qari" id="pilih-qari" aria-label="Pilih qari">${Object.entries(QARI).map(([k, q]) => `<option value="${k}"${k === qari ? ' selected' : ''}>Qari: ${q.nama}</option>`).join('')}</select>
       <div class="baris-kontrol">
         <button class="pil" id="btn-ulang">Ulang ${S.ulang}x</button>
-        <button class="tombol-putar" id="btn-putar" aria-label="Putar">${sedangPutar() ? '❚❚' : labelPutar}</button>
+        <button class="tombol-putar" id="btn-putar" aria-label="Putar">${sedangPutar() ? '❚❚' : '▶'}</button>
         <button class="pil" id="btn-cepat">${String(kecepatan).replace('.', ',')}x</button>
       </div></div>`;
   }
@@ -230,6 +233,16 @@
     $('#btn-putar').onclick = () => { if (sedangPutar()) { berhenti(); $('#btn-putar').textContent = '▶'; } else { onPutar(); $('#btn-putar').textContent = '❚❚'; } };
   }
   const selesaiPutar = () => { const b = $('#btn-putar'); if (b) b.textContent = '▶'; };
+  function tombolDengar(label) {
+    return `<button class="tombol tombol-garis tombol-sedang" id="dengar-lagi">${sedangPutar() ? '❚❚ Berhenti' : '▶ ' + label}</button>`;
+  }
+  function pasangDengar(label) {
+    $('#dengar-lagi').onclick = e => {
+      if (sedangPutar()) { berhenti(); e.target.textContent = '▶ ' + label; return; }
+      e.target.textContent = '❚❚ Berhenti';
+      putar(S.ayat.map(x => x.g), { onAyat: i => sorot(i), onSelesai: () => { sorot(-1); const b = $('#dengar-lagi'); if (b) b.textContent = '▶ ' + label; } });
+    };
+  }
 
   function gambarSesi() {
     if (!S) return;
@@ -239,21 +252,21 @@
 
     if (S.langkah === 1) { // DENGAR
       const a = S.ayat[S.i];
-      isi.innerHTML = `<div class="kartu kartu-ayat">
+      isi.innerHTML = `<div class="panel-gulir kartu-ayat">
           ${teksAyat(a, 'ayat-besar')}
-          <span class="bintang8 bintang-garis">${a.n}</span>
+          <span class="lencana-ayat">${a.n}</span>
           <p class="terjemah">${esc(a.id)}</p>
-          <div class="nav-ayat"><button class="ikon-tombol" id="ay-sebelum" ${S.i === 0 ? 'disabled' : ''} aria-label="Ayat sebelumnya">‹</button>
-            <span class="redup">Ayat ${S.i + 1} dari ${n}</span>
-            <button class="ikon-tombol" id="ay-berikut" ${S.i === n - 1 ? 'disabled' : ''} aria-label="Ayat berikutnya">›</button></div>
-        </div>${kontrolAudio()}
-        <p class="tips">Dengarkan tiap ayat beberapa kali sambil melihat tulisannya. Ikuti pelan dalam hati.</p>`;
+        </div>
+        <div class="nav-ayat"><button class="ikon-tombol" id="ay-sebelum" ${S.i === 0 ? 'disabled' : ''} aria-label="Ayat sebelumnya">‹</button>
+          <span>Ayat ${S.i + 1} dari ${n}</span>
+          <button class="ikon-tombol" id="ay-berikut" ${S.i === n - 1 ? 'disabled' : ''} aria-label="Ayat berikutnya">›</button></div>
+        ${kontrolAudio()}`;
       bawah.innerHTML = `<button class="tombol" id="lanjut">Lanjut ke Pahami</button>`;
       $('#ay-sebelum').onclick = () => { berhenti(); S.i--; gambarSesi(); };
       $('#ay-berikut').onclick = () => { berhenti(); S.i++; gambarSesi(); };
       pasangKontrol(() => putar(S.ayat.map(x => x.g), {
         ulang: S.ulang, mulai: S.i,
-        onAyat: i => { if (i !== S.i) { S.i = i; const ad = antrian; gambarSesi(); antrian = ad; $('#btn-putar').textContent = '❚❚'; } },
+        onAyat: i => { if (i !== S.i) { S.i = i; gambarSesi(); $('#btn-putar').textContent = '❚❚'; } },
         onSelesai: selesaiPutar,
       }));
       $('#lanjut').onclick = () => keLangkah(2);
@@ -261,71 +274,35 @@
 
     else if (S.langkah === 2) { // PAHAMI
       isi.innerHTML = `<p class="petunjuk">Baca artinya pelan-pelan. Paham maknanya membuat hafalan lebih melekat.</p>
-        <div class="kartu kartu-ayat daftar-ayat">${S.ayat.map(a => `<div class="blok-ayat">${teksAyat(a)}<p class="terjemah kecil"><b>${a.n}.</b> ${esc(a.id)}</p></div>`).join('')}</div>
-        <button class="tombol tombol-garis" id="dengar-lagi">${sedangPutar() ? '❚❚ Berhenti' : '▶ Dengar sekali lagi'}</button>`;
+        <div class="panel-gulir kartu-ayat daftar-ayat">${S.ayat.map(a => `<div class="blok-ayat">${teksAyat(a)}<p class="terjemah kecil"><b>${a.n}.</b> ${esc(a.id)}</p></div>`).join('')}</div>
+        ${tombolDengar('Dengar sekali lagi')}`;
       bawah.innerHTML = `<button class="tombol" id="lanjut">Lanjut ke Ulang</button>`;
-      $('#dengar-lagi').onclick = e => {
-        if (sedangPutar()) { berhenti(); e.target.textContent = '▶ Dengar sekali lagi'; return; }
-        e.target.textContent = '❚❚ Berhenti';
-        putar(S.ayat.map(x => x.g), { onAyat: i => sorot(i), onSelesai: () => { sorot(-1); const b = $('#dengar-lagi'); if (b) b.textContent = '▶ Dengar sekali lagi'; } });
-      };
+      pasangDengar('Dengar sekali lagi');
       $('#lanjut').onclick = () => keLangkah(3);
     }
 
     else if (S.langkah === 3) { // ULANG
-      const judul = ['', 'Baca bersama audio, lihat tulisannya.', 'Sebagian kata disamarkan. Coba baca dari ingatan.', 'Hanya kata pertama yang tampak. Ayo, kamu pasti bisa!'][S.ronde];
-      isi.innerHTML = `<div class="ronde">${[1, 2, 3].map(r => `<i class="${r < S.ronde ? 'lewat' : r === S.ronde ? 'aktif' : ''}"></i>`).join('')}</div>
-        <p class="petunjuk"><b>Ronde ${S.ronde} dari 3.</b> ${judul}<br><span class="redup">Ketuk kata yang samar untuk mengintip.</span></p>
-        <div class="kartu kartu-ayat daftar-ayat">${S.ayat.map(a => samarkan(a, S.ronde)).join('')}</div>
-        <button class="tombol tombol-garis" id="dengar-lagi">${sedangPutar() ? '❚❚ Berhenti' : '▶ Putar audio'}</button>`;
-      bawah.innerHTML = `<button class="tombol" id="lanjut">${S.ronde < 3 ? 'Sudah saya baca · ronde berikutnya' : 'Lanjut ke Setor'}</button>`;
+      const judul = ['', 'Baca bersama audio sambil melihat tulisan.', 'Sebagian kata ditutup. Baca dari ingatan.', 'Hanya kata pertama yang tampak. Ayo, kamu pasti bisa!'][S.ronde];
+      isi.innerHTML = `<p class="petunjuk"><b>Pengulangan ke-${S.ronde} dari 3.</b> ${judul}${S.ronde > 1 ? '<br><span class="redup">Ketuk kata yang tertutup untuk mengintip.</span>' : ''}</p>
+        <div class="panel-gulir kartu-ayat daftar-ayat">${S.ayat.map(a => samarkan(a, S.ronde)).join('')}</div>
+        ${tombolDengar('Putar audio')}`;
+      bawah.innerHTML = `<button class="tombol" id="lanjut">${S.ronde < 3 ? `Sudah · lanjut pengulangan ke-${S.ronde + 1}` : 'Lanjut ke Setor'}</button>`;
       isi.querySelectorAll('.samar').forEach(w => w.onclick = () => w.classList.toggle('buka'));
-      $('#dengar-lagi').onclick = e => {
-        if (sedangPutar()) { berhenti(); e.target.textContent = '▶ Putar audio'; return; }
-        e.target.textContent = '❚❚ Berhenti';
-        putar(S.ayat.map(x => x.g), { onAyat: i => sorot(i), onSelesai: () => { sorot(-1); const b = $('#dengar-lagi'); if (b) b.textContent = '▶ Putar audio'; } });
-      };
-      $('#lanjut').onclick = () => { if (S.ronde < 3) { berhenti(); S.ronde++; gambarSesi(); window.scrollTo(0, 0); } else keLangkah(4); };
+      pasangDengar('Putar audio');
+      $('#lanjut').onclick = () => { if (S.ronde < 3) { berhenti(); S.ronde++; gambarSesi(); } else keLangkah(4); };
     }
 
-    else if (S.langkah === 4) { // SETOR
-      const selesai = S.cek;
-      isi.innerHTML = `<p class="petunjuk">${selesai ? 'Cocokkan bacaanmu dengan teks. Bagaimana hasilnya?' : 'Bacalah dari ingatan. Rekam suaramu, lalu cocokkan dengan teks.'}</p>
-        <div class="kartu kartu-ayat daftar-ayat setor-kotak">
-          ${selesai ? '' : `<button class="pil pil-intip" id="intip-semua">👁 ${S.intipSemua ? 'Tutup ayat' : 'Intip ayat'}</button>`}
-          ${S.ayat.map((a, i) => `<div class="baris-tutup ${selesai || S.intipSemua || S.intip.has(i) ? 'terbuka' : ''}" data-i="${i}">${teksAyat(a)}</div>`).join('')}
-        </div>
-        ${S.mode === 'murajaah' && !selesai ? `<button class="tombol tombol-garis tombol-kecil" id="dengar-dulu">${sedangPutar() ? '❚❚ Berhenti' : '▶ Dengar dulu sekali'}</button>` : ''}
-        <div class="area-rekam">
-          <button class="tombol-mik ${rekam.aktif ? 'merekam' : ''}" id="btn-mik" aria-label="${rekam.aktif ? 'Berhenti merekam' : 'Mulai merekam'}">${rekam.aktif ? '■' : '🎙'}</button>
-          <p class="status-rekam" id="status-rekam">${rekam.aktif ? '<i class="titik-merah"></i> Merekam… ' + fmtWaktu(rekam.detik) : S.rekaman ? 'Rekaman tersimpan di HP-mu' : 'Ketuk mikrofon untuk merekam (boleh dilewati)'}</p>
-          ${S.rekaman && !rekam.aktif ? `<button class="pil" id="dengar-rekaman">🔊 Dengar rekamanku</button>` : ''}
-          <p class="redup kecil">🔒 Rekaman tidak dikirim ke mana pun</p>
-        </div>`;
-      bawah.innerHTML = selesai
-        ? `<div class="dua-tombol"><button class="tombol tombol-garis" id="hasil-ragu">Masih ragu</button><button class="tombol" id="hasil-lancar">Lancar ✓</button></div>`
-        : `<button class="tombol tombol-garis" id="selesai-setor">Selesai Setor</button>`;
-      isi.querySelectorAll('.baris-tutup').forEach(el => el.onclick = () => { if (S.cek) return; const i = +el.dataset.i; S.intip.has(i) ? S.intip.delete(i) : S.intip.add(i); el.classList.toggle('terbuka'); });
-      if ($('#intip-semua')) $('#intip-semua').onclick = () => { S.intipSemua = !S.intipSemua; gambarSesi(); };
-      if ($('#dengar-dulu')) $('#dengar-dulu').onclick = () => { if (sedangPutar()) berhenti(); else putar(S.ayat.map(x => x.g), { onSelesai: () => gambarSesi() }); gambarSesi(); };
-      $('#btn-mik').onclick = () => rekam.aktif ? hentikanRekam() : mulaiRekam();
-      if ($('#dengar-rekaman')) $('#dengar-rekaman').onclick = () => { berhenti(); new Audio(S.rekaman).play(); };
-      if (selesai) {
-        $('#hasil-lancar').onclick = () => simpanHasil('lancar');
-        $('#hasil-ragu').onclick = () => simpanHasil('ragu');
-      } else $('#selesai-setor').onclick = () => { hentikanRekam(); berhenti(); S.cek = true; gambarSesi(); window.scrollTo(0, 0); };
-    }
+    else if (S.langkah === 4) gambarSetor(isi, bawah);
 
     else if (S.langkah === 5) { // JAGA
       const h = S.hasil, lancar = h.hasil === 'lancar';
-      const tahap = h.tahap;
-      isi.innerHTML = `<div class="jaga">
+      isi.innerHTML = `<div class="panel-gulir jaga">
           <div class="cincin cincin-besar" style="--p:${lancar ? 100 : 60}"><span>${lancar ? '✓' : '↻'}</span></div>
           <h2 class="judul">${lancar ? (S.mode === 'hafal' ? 'Masya Allah, hafalan baru tersimpan!' : 'Masya Allah, masih lancar!') : 'Tidak apa-apa, besok kita ulang lagi.'}</h2>
           <p class="sub">${esc(labelLangkah(S.su, S.idx))} · ${S.ayat.length} ayat</p>
           <div class="kartu kartu-putih">
             <p class="jadwal">📅 Muraja'ah berikutnya: <b>${tglPendek(h.next)}</b></p>
-            <div class="garis-jaga">${JEDA.map((d, i) => `<span class="${i < tahap ? 'lewat' : i === tahap ? 'aktif' : ''}"><b>${d}</b>hari</span>`).join('')}</div>
+            <div class="garis-jaga">${JEDA.map((d, i) => `<span class="${i < h.tahap ? 'lewat' : i === h.tahap ? 'aktif' : ''}"><b>${d}</b>hari</span>`).join('')}</div>
             <p class="redup kecil" style="margin:10px 0 0">Hafalan diulang makin jarang: 1, 3, 7, 14, lalu 30 hari. Kalau terasa ragu, jadwalnya kembali dekat.</p>
           </div>
         </div>`;
@@ -342,13 +319,13 @@
       const samar = ronde === 2 ? i % 2 === 1 : ronde === 3 ? i > 0 : false;
       return samar ? `<span class="samar">${esc(k)}</span>` : esc(k);
     }).join(' ');
-    return `<p class="ar ayat" dir="rtl">${html} <span class="nomor-ayat">﴿${angkaArab(a.n)}﴾</span></p>`;
+    return teksAyat(a, '', html);
   }
 
   async function simpanHasil(hasil) {
     const tombol = $$('#sesi-bawah button'); tombol.forEach(b => b.disabled = true);
     const rute = S.mode === 'hafal' ? 'hafalan/selesai' : 'hafalan/murajaah';
-    const r = await api(rute, { surah: S.su.n, langkah: S.idx, hasil, detik: detikSesi() });
+    const r = await api(rute, { surah: S.su.n, langkah: S.idx, hasil, detik: detikSesi(), cek: S.cek ? S.cek.ringkas : null });
     if (!r.ok) { tombol.forEach(b => b.disabled = false); toast(r.error || 'Belum tersimpan. Coba lagi.'); return; }
     state = r; simpan.set('state_hafalan', r);
     const it = r.items.find(x => x.surah === S.su.n && x.langkah === S.idx);
@@ -356,29 +333,174 @@
     keLangkah(5);
   }
 
-  // ---------- Rekam suara (tetap di HP) ----------
-  const rekam = { aktif: false, mr: null, stream: null, potong: [], detik: 0, t: null };
-  async function mulaiRekam() {
-    if (!navigator.mediaDevices || !window.MediaRecorder) { toast('HP ini belum mendukung rekam suara di aplikasi.'); return; }
+  // ================= SETOR + PEMERIKSA BACAAN (Tilawa, di perangkat) =================
+  const TILAWA_URL = 'https://esm.sh/@tilawa/core@2.5.1/web?deps=onnxruntime-web@1.30.0';
+  const mesin = { mod: null, tilawa: null, janji: null, persen: 0, gagal: null };
+  function siapkanMesin() {
+    if (mesin.tilawa || mesin.janji) return mesin.janji;
+    mesin.gagal = null;
+    mesin.janji = (async () => {
+      try {
+        mesin.mod = await import(TILAWA_URL);
+        mesin.tilawa = await mesin.mod.createTilawa({
+          telemetry: false, tier: 'lite', wordVerifier: false,
+          onProgress: p => { mesin.persen = Math.round((p.fraction || 0) * 100); const el = $('#status-mesin'); if (el && !mesin.tilawa) el.textContent = `Menyiapkan pemeriksa bacaan… ${mesin.persen}% (sekali saja)`; },
+        });
+        simpan.set('mesin_siap', true);
+      } catch (e) { mesin.gagal = e; mesin.janji = null; }
+      if (S && S.langkah === 4 && !rek.aktif) gambarSesi();
+      return mesin.tilawa;
+    })();
+    return mesin.janji;
+  }
+
+  // Status setor: S.cek = null (belum) | { kata: Map, ringkas, lengkap, ... }
+  const rek = { aktif: false, sesi: null, mic: null, mr: null, potong: [], detik: 0, t: null, posisi: { ayah: 0, word: 0 }, stream: null };
+
+  function gambarSetor(isi, bawah) {
+    if (!S.cek && !mesin.tilawa) siapkanMesin();
+    if (S.cek) return gambarHasil(isi, bawah);
+    const siap = !!mesin.tilawa;
+    const statusMesin = mesin.gagal ? 'Pemeriksa bacaan belum bisa dimuat (cek internet). Kamu tetap bisa setor dan menilai sendiri.'
+      : siap ? 'Bacaanmu akan diperiksa otomatis di HP ini.' : `Menyiapkan pemeriksa bacaan… ${mesin.persen}% (sekali saja)`;
+    isi.innerHTML = `<p class="petunjuk">${rek.aktif ? 'Teruskan membaca dari ingatan…' : 'Ketuk mikrofon, lalu baca dari ingatan.'}</p>
+      <div class="panel-gulir kartu-ayat daftar-ayat setor-kotak">
+        <button class="pil pil-intip" id="intip-semua">👁 ${S.intipSemua ? 'Tutup ayat' : 'Intip ayat'}</button>
+        ${S.ayat.map((a, i) => `<div class="baris-tutup ${S.intipSemua || S.intip.has(i) ? 'terbuka' : ''} ${rek.aktif && rek.posisi.ayah === a.n ? 'sedang' : ''}" data-i="${i}">${teksAyat(a)}</div>`).join('')}
+      </div>
+      ${S.mode === 'murajaah' && !rek.aktif ? tombolDengar('Dengar dulu sekali') : ''}
+      <div class="area-rekam">
+        <button class="tombol-mik ${rek.aktif ? 'merekam' : ''}" id="btn-mik" aria-label="${rek.aktif ? 'Selesai membaca' : 'Mulai membaca'}" ${!siap && !mesin.gagal && !rek.aktif ? 'data-tunggu' : ''}>${rek.aktif ? '■' : '🎙'}</button>
+        <p class="status-rekam" id="status-rekam">${rek.aktif ? '<i class="titik-merah"></i> Mendengarkan… ' + fmtWaktu(rek.detik) + ' · ketuk ■ kalau sudah selesai' : '<span id="status-mesin">' + statusMesin + '</span>'}</p>
+      </div>`;
+    bawah.innerHTML = mesin.gagal && !rek.aktif
+      ? `<div class="dua-tombol"><button class="tombol tombol-garis" id="hasil-ragu">Masih ragu</button><button class="tombol" id="hasil-lancar">Lancar ✓</button></div>`
+      : '';
+    bawah.hidden = !bawah.innerHTML;
+    isi.querySelectorAll('.baris-tutup').forEach(el => el.onclick = () => { const i = +el.dataset.i; S.intip.has(i) ? S.intip.delete(i) : S.intip.add(i); el.classList.toggle('terbuka'); });
+    $('#intip-semua').onclick = () => { S.intipSemua = !S.intipSemua; S.diintip = S.diintip || S.intipSemua; gambarSesi(); };
+    if ($('#dengar-lagi')) pasangDengar('Dengar dulu sekali');
+    $('#btn-mik').onclick = () => rek.aktif ? selesaiSetor() : mulaiSetor();
+    if ($('#hasil-lancar')) { $('#hasil-lancar').onclick = () => simpanHasil('lancar'); $('#hasil-ragu').onclick = () => simpanHasil('ragu'); }
+  }
+
+  async function mulaiSetor() {
     berhenti();
-    try { rekam.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-    catch { toast('Izin mikrofon ditolak. Aktifkan di pengaturan browser ya.'); return; }
-    rekam.potong = []; rekam.detik = 0;
-    rekam.mr = new MediaRecorder(rekam.stream);
-    rekam.mr.ondataavailable = e => e.data.size && rekam.potong.push(e.data);
-    rekam.mr.onstop = () => {
-      if (S) { if (S.rekaman) URL.revokeObjectURL(S.rekaman); S.rekaman = URL.createObjectURL(new Blob(rekam.potong, { type: rekam.mr.mimeType || 'audio/webm' })); }
-      rekam.stream.getTracks().forEach(t => t.stop());
-      if (S && S.langkah === 4) gambarSesi();
-    };
-    rekam.mr.start(); rekam.aktif = true;
-    rekam.t = setInterval(() => { rekam.detik++; const el = $('#status-rekam'); if (el) el.innerHTML = '<i class="titik-merah"></i> Merekam… ' + fmtWaktu(rekam.detik); if (rekam.detik >= 600) hentikanRekam(); }, 1000);
+    if (!mesin.tilawa) {
+      if (mesin.gagal) { siapkanMesin(); toast('Mencoba memuat pemeriksa lagi…'); return; }
+      toast('Tunggu sebentar, pemeriksa bacaan sedang disiapkan'); return;
+    }
+    let prepared;
+    try { prepared = mesin.mod.prepareMicrophone(); } catch {}
+    const [a, b] = S.su.langkah[S.idx];
+    rek.sesi = mesin.tilawa.startMemorization({ surah: S.su.n, fromAyah: a, toAyah: b }, { confirm: { after: 'next-word' } });
+    rek.posisi = { ayah: a, word: 0 }; rek.jauh = { ayah: a, word: 0 };
+    rek.sesi.subscribe(e => {
+      if (e.type === 'position' && e.expected) {
+        const p = e.expected;
+        if (p.ayah !== rek.posisi.ayah) { rek.posisi = p; $$('#sesi-isi .baris-tutup').forEach((el, i) => el.classList.toggle('sedang', S.ayat[i].n === p.ayah)); }
+        rek.posisi = p;
+        if (p.ayah > rek.jauh.ayah || (p.ayah === rek.jauh.ayah && p.word > rek.jauh.word)) rek.jauh = p;
+      }
+    });
+    try {
+      rek.mic = await mesin.tilawa.listen(rek.sesi, prepared ? { prepared } : {});
+    } catch (e) {
+      rek.sesi = null;
+      toast(e && e.reason === 'denied' ? 'Izin mikrofon ditolak. Aktifkan di pengaturan browser ya.' : 'Mikrofon tidak bisa dibuka.');
+      return;
+    }
+    // rekaman untuk didengar ulang (tetap di HP)
+    rek.potong = [];
+    try {
+      const s = prepared ? await prepared.stream : null;
+      if (s && window.MediaRecorder) { rek.stream = s.clone(); rek.mr = new MediaRecorder(rek.stream); rek.mr.ondataavailable = e => e.data.size && rek.potong.push(e.data); rek.mr.start(); }
+    } catch { rek.mr = null; }
+    rek.aktif = true; rek.detik = 0;
+    rek.t = setInterval(() => { rek.detik++; const el = $('#status-rekam'); if (el) el.innerHTML = '<i class="titik-merah"></i> Mendengarkan… ' + fmtWaktu(rek.detik) + ' · ketuk ■ kalau sudah selesai'; if (rek.detik >= 900) selesaiSetor(); }, 1000);
     gambarSesi();
   }
-  function hentikanRekam() {
-    if (!rekam.aktif) return;
-    rekam.aktif = false; clearInterval(rekam.t);
-    try { rekam.mr.stop(); } catch {}
+
+  function hentikanRekamanUlang() {
+    return new Promise(res => {
+      if (!rek.mr || rek.mr.state === 'inactive') { if (rek.stream) rek.stream.getTracks().forEach(t => t.stop()); return res(null); }
+      rek.mr.onstop = () => { rek.stream.getTracks().forEach(t => t.stop()); res(new Blob(rek.potong, { type: rek.mr.mimeType || 'audio/webm' })); };
+      rek.mr.stop();
+    });
+  }
+
+  async function selesaiSetor() {
+    if (!rek.aktif) return;
+    rek.aktif = false; clearInterval(rek.t);
+    $('#status-rekam').textContent = 'Memeriksa bacaan…';
+    $('#btn-mik').disabled = true;
+    try { await rek.mic.stop(); } catch {}
+    const blob = await hentikanRekamanUlang();
+    if (S.rekaman) URL.revokeObjectURL(S.rekaman);
+    S.rekaman = blob ? URL.createObjectURL(blob) : null;
+    const salah = (rek.sesi.mistakes() || []).filter(m => ['wrong_word', 'omitted_word', 'added_word', 'skipped_passage'].includes(m.errorClass));
+    S.cek = nilaiSetoran(salah, rek.jauh);
+    rek.sesi = null; rek.mic = null;
+    gambarSesi();
+  }
+  function batalkanSetor() {
+    if (!rek.aktif) return;
+    rek.aktif = false; clearInterval(rek.t);
+    try { rek.mic.stop(); } catch {}
+    hentikanRekamanUlang();
+  }
+
+  // Ubah daftar kesalahan menjadi tanda per kata (kata uthmani dipetakan dari indeks kata versi tanpa harakat)
+  function nilaiSetoran(salah, jauh) {
+    const tanda = {}; // "ayah:kataUthmani" -> kelas
+    const lompat = new Set();
+    for (const m of salah) {
+      const a = S.ayat.find(x => x.n === m.location.ayah); if (!a) continue;
+      if (m.errorClass === 'skipped_passage') { lompat.add(a.n); continue; }
+      const jml = a.ar.split(/\s+/).length;
+      const k = Math.min(jml - 1, Math.max(0, Math.round((m.location.word - 1) * jml / Math.max(1, a.w))));
+      tanda[`${a.n}:${k}`] = m.errorClass;
+    }
+    const akhir = S.ayat[S.ayat.length - 1];
+    const belumSampai = jauh.ayah < akhir.n || (jauh.ayah === akhir.n && jauh.word < Math.max(1, akhir.w - 1));
+    const totalKata = S.ayat.reduce((t, a) => t + a.w, 0);
+    let kataLompat = 0; S.ayat.forEach(a => { if (lompat.has(a.n)) kataLompat += a.w; });
+    const jmlSalah = Object.keys(tanda).length + lompat.size;
+    const skor = Math.max(0, Math.round((1 - (Object.keys(tanda).length + kataLompat) / totalKata) * 100));
+    return { tanda, lompat, belumSampai, berhentiDi: jauh.ayah, jmlSalah, skor, ringkas: { skor, salah: jmlSalah, lengkap: !belumSampai } };
+  }
+
+  function gambarHasil(isi, bawah) {
+    const c = S.cek, bersih = c.jmlSalah === 0 && !c.belumSampai;
+    const label = { wrong_word: 'kata tertukar', omitted_word: 'kata terlewat', added_word: 'kata tambahan' };
+    const catatan = [];
+    S.ayat.forEach(a => {
+      if (c.lompat.has(a.n)) catatan.push(`<li><b>Ayat ${a.n}</b>: terlompati</li>`);
+      a.ar.split(/\s+/).forEach((k, i) => { const t = c.tanda[`${a.n}:${i}`]; if (t) catatan.push(`<li><b>Ayat ${a.n}</b>: ${label[t]} <span class="ar">${esc(k)}</span></li>`); });
+    });
+    if (c.belumSampai) catatan.push(`<li>Bacaan berhenti di <b>ayat ${c.berhentiDi}</b>, belum sampai ayat terakhir.</li>`);
+    isi.innerHTML = `<div class="ringkas-hasil ${bersih ? 'bagus' : 'cek'}">
+        <div class="cincin cincin-sedang" style="--p:${c.skor}"><span>${c.skor}%</span></div>
+        <div><h2>${bersih ? 'Masya Allah, lancar!' : c.jmlSalah ? `Ada ${c.jmlSalah} bagian yang perlu dicek` : 'Bacaan belum lengkap'}</h2>
+        <p>${bersih ? 'Tidak ada kata yang terlewat atau tertukar.' : 'Bagian yang ditandai bisa diulang lagi.'}</p></div>
+      </div>
+      <div class="panel-gulir kartu-ayat daftar-ayat">
+        ${S.ayat.map(a => {
+          const kata = a.ar.split(/\s+/).map((k, i) => { const t = c.tanda[`${a.n}:${i}`]; return t ? `<span class="kata-${t}">${esc(k)}</span>` : esc(k); }).join(' ');
+          return teksAyat(a, c.lompat.has(a.n) ? 'ayat-lompat' : '', kata);
+        }).join('')}
+        ${catatan.length ? `<ul class="catatan-salah">${catatan.join('')}</ul>` : ''}
+        <p class="redup kecil">Pemeriksa memeriksa kata dan urutan ayat, belum menilai tajwid.</p>
+      </div>
+      ${S.rekaman ? `<button class="pil pil-tengah" id="dengar-rekaman">🔊 Dengar rekamanku</button>` : ''}`;
+    bawah.hidden = false;
+    bawah.innerHTML = bersih
+      ? `<div class="dua-tombol"><button class="tombol tombol-garis" id="setor-ulang">Setor ulang</button><button class="tombol" id="hasil-lancar">Lanjut ✓</button></div>`
+      : `<div class="dua-tombol"><button class="tombol tombol-garis" id="hasil-ragu">Ulang besok</button><button class="tombol" id="setor-ulang">Setor ulang</button></div>`;
+    if ($('#dengar-rekaman')) $('#dengar-rekaman').onclick = () => { berhenti(); new Audio(S.rekaman).play(); };
+    $('#setor-ulang').onclick = () => { S.cek = null; S.intip.clear(); S.intipSemua = false; gambarSesi(); };
+    if ($('#hasil-lancar')) $('#hasil-lancar').onclick = () => simpanHasil('lancar');
+    if ($('#hasil-ragu')) $('#hasil-ragu').onclick = () => simpanHasil('ragu');
   }
 
   // ================= MUSHAF =================
@@ -450,6 +572,9 @@
   $('#baca-qari').addEventListener('change', e => { qari = e.target.value; simpan.set('qari', qari); if (sedangPutar()) { const i = antrian.i; putarBaca(i); } });
   $('#baca-terjemah').addEventListener('click', () => { tampilTerjemah = !tampilTerjemah; simpan.set('terjemah', tampilTerjemah); $('#baca-isi').classList.toggle('tanpa-terjemah', !tampilTerjemah); });
   $('#baca-kembali').addEventListener('click', () => { berhenti(); LH.mushaf(); });
+
+  // Siapkan pemeriksa bacaan lebih awal bila sudah pernah diunduh (dari cache, cepat)
+  if (simpan.get('mesin_siap')) setTimeout(siapkanMesin, 3000);
 
   // Kalau beranda sudah tampil sebelum file ini dimuat
   if ($('#beranda').hasAttribute('data-aktif')) LH.beranda();

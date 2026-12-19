@@ -1,6 +1,6 @@
 <?php
 // Migrasi otomatis: dijalankan saat koneksi DB pertama. Aman dijalankan berulang.
-const LH_SCHEMA_VERSION = 2;
+const LH_SCHEMA_VERSION = 3;
 
 function lh_migrate(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
@@ -123,6 +123,33 @@ function lh_migrate(PDO $pdo): void {
         hafal_baru SMALLINT UNSIGNED NOT NULL DEFAULT 0,
         murajaah SMALLINT UNSIGNED NOT NULL DEFAULT 0,
         PRIMARY KEY (profile_id, tanggal)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ],
+    3 => [
+      "CREATE TABLE IF NOT EXISTS scalev_events (
+        unique_id VARCHAR(100) NOT NULL PRIMARY KEY,
+        event VARCHAR(60) NOT NULL,
+        order_ref VARCHAR(80) NULL,
+        hasil VARCHAR(255) NULL,
+        received_at DATETIME NOT NULL,
+        KEY ix_received (received_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+      "CREATE TABLE IF NOT EXISTS scalev_orders (
+        id VARCHAR(80) NOT NULL PRIMARY KEY,
+        order_code VARCHAR(40) NULL,
+        name VARCHAR(120) NULL,
+        phone VARCHAR(20) NULL,
+        email VARCHAR(190) NULL,
+        produk TEXT NULL,
+        paket VARCHAR(60) NULL,
+        payment_status VARCHAR(20) NULL,
+        status VARCHAR(20) NULL,
+        member_id INT UNSIGNED NULL,
+        granted_at DATETIME NULL,
+        catatan VARCHAR(255) NULL,
+        created_at DATETIME NOT NULL,
+        updated_at DATETIME NOT NULL,
+        KEY ix_code (order_code)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ],
   ];

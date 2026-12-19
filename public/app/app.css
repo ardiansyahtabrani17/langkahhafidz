@@ -251,3 +251,49 @@ button,input{font:inherit;color:inherit}
 .baca-bawah{display:flex;gap:10px;align-items:flex-start}
 .baca-bawah .terjemah{flex:1}
 .tanpa-terjemah .terjemah{display:none}
+
+/* ===== Sesi: satu layar penuh, hanya ayat yang digulir (v4) ===== */
+#sesi[data-aktif]{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+#sesi .sesi-atas{padding:10px 14px 2px;gap:6px}
+#sesi .sesi-atas h1{font-size:17px;text-align:left;padding-left:2px}
+#sesi .ikon-tombol{width:40px;height:40px;font-size:22px;background:none;border:0;padding:0}
+#sesi .pil-waktu{margin-right:6px;font-size:14px;padding:5px 12px}
+.stepper{margin:4px 14px 8px}
+.stepper b{width:30px;height:30px;font-size:14px}
+.stepper li{font-size:12.5px}
+.stepper li::before{top:15px}
+.sesi-isi{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:0 14px 8px}
+.panel-gulir{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:0}
+.sesi-isi .kartu-ayat{background:var(--mint);border:1.5px solid var(--mint-garis);border-radius:var(--radius);padding:16px 14px}
+.sesi-isi .petunjuk{margin:0 4px;font-size:15px;line-height:1.4;flex:none}
+.sesi-bawah{position:static;flex:none;padding:8px 14px calc(12px + var(--aman-bawah));background:none}
+.sesi-bawah[hidden]{display:none}
+.lencana-ayat{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 8px;border-radius:99px;background:#fff;color:var(--emas);font-weight:800;border:1.5px solid #EADBBC;margin:6px 0 10px}
+.ayat-besar{font-size:34px;line-height:2}
+.nav-ayat{flex:none;display:flex;align-items:center;justify-content:center;gap:18px;font-size:16px;color:var(--redup)}
+.nav-ayat .ikon-tombol{width:44px;height:44px;border-radius:50%;background:#fff;border:1.5px solid var(--mint-garis);font-size:24px;line-height:1}
+.kontrol-audio{flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--mint-garis);border-radius:var(--radius);padding:12px}
+.kontrol-audio .baris-kontrol{margin:0}
+.kontrol-audio .tombol-putar{width:64px;height:64px;font-size:24px}
+.kontrol-audio .pil{min-width:88px}
+.tombol-sedang{flex:none;width:auto;min-height:46px;margin:0 auto;padding:0 22px;font-size:17px}
+.setor-kotak{position:relative;padding-top:52px!important}
+.baris-tutup.sedang{background:#FFF3D6}
+.area-rekam{flex:none;display:flex;flex-direction:column;align-items:center;margin:4px 0 0}
+.tombol-mik{width:112px;height:112px;font-size:44px;margin:10px 0 2px}
+.tombol-mik[data-tunggu]{opacity:.45}
+.tombol-mik:disabled{opacity:.6}
+.status-rekam{margin:12px 0 0;font-size:15px;text-align:center;min-height:22px}
+.ringkas-hasil{flex:none;display:flex;align-items:center;gap:14px;border-radius:var(--radius);padding:12px 14px}
+.ringkas-hasil.bagus{background:#DDF1E6}.ringkas-hasil.cek{background:#FDEBDB}
+.ringkas-hasil h2{margin:0 0 2px;font-size:19px}.ringkas-hasil p{margin:0;font-size:15px}
+.cincin-sedang{width:72px;height:72px;margin:0;flex:none}.cincin-sedang span{width:56px;height:56px;font-size:17px;background:#fff}
+.kata-wrong_word{color:#C2462F;background:#FBE0D8;border-radius:6px;padding:0 3px}
+.kata-omitted_word{color:#B4531B;border-bottom:3px dashed var(--cek)}
+.kata-added_word{background:#FFF0C2;border-radius:6px}
+.ayat-lompat{background:#FBE0D8;border-radius:10px;opacity:.85}
+.catatan-salah{margin:12px 0 6px;padding-left:20px;font-size:15px;text-align:left;direction:ltr}
+.catatan-salah .ar{font-size:22px}
+.pil-tengah{flex:none;margin:0 auto}
+#sesi .jaga{text-align:center}
+#sesi .jaga .judul{font-size:24px}

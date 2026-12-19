@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/channels.php';
+require __DIR__ . '/lib/scalev.php';
 
 date_default_timezone_set('Asia/Jakarta');
 header('X-Content-Type-Options: nosniff');
@@ -303,7 +304,7 @@ switch ("$method $route") {
   case 'GET admin/settings': {
     require_admin();
     $keys = ['wa_mode', 'meta_wa_token', 'meta_wa_phone_id', 'meta_wa_template', 'meta_wa_lang', 'fonnte_token',
-             'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret'];
+             'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret', 'scalev_variant_juz30', 'scalev_variant_juz29', 'scalev_variant_keluarga', 'link_beli', 'link_keluarga', 'link_upgrade'];
     $out = [];
     foreach ($keys as $k) {
       $v = (string) setting($k, '');
@@ -315,7 +316,7 @@ switch ("$method $route") {
   case 'POST admin/settings': {
     require_admin();
     $allowed = ['wa_mode', 'meta_wa_token', 'meta_wa_phone_id', 'meta_wa_template', 'meta_wa_lang', 'fonnte_token',
-                'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret'];
+                'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret', 'scalev_variant_juz30', 'scalev_variant_juz29', 'scalev_variant_keluarga', 'link_beli', 'link_keluarga', 'link_upgrade'];
     foreach (body() as $k => $v) {
       if (!in_array($k, $allowed, true) || !is_scalar($v)) continue;
       $v = trim((string) $v);
@@ -346,6 +347,27 @@ switch ("$method $route") {
     require_admin();
     lh_json(['ok' => true, 'logs' => q('SELECT channel, provider, target, purpose, ok, error, created_at FROM message_log ORDER BY id DESC LIMIT 100')->fetchAll()]);
   }
+
+  case 'POST webhook/scalev':
+    scalev_webhook();
+
+  case 'GET admin/orders': {
+    require_admin();
+    lh_json(['ok' => true,
+      'orders' => q('SELECT id, order_code, name, phone, email, produk, paket, payment_status, status, member_id, granted_at, catatan, created_at FROM scalev_orders ORDER BY created_at DESC LIMIT 200')->fetchAll(),
+      'events' => q('SELECT event, order_ref, hasil, received_at FROM scalev_events ORDER BY received_at DESC LIMIT 50')->fetchAll(),
+      'webhook_url' => rtrim((string) cfg('app_url', ''), '/') . '/api/index.php?r=webhook/scalev']);
+  }
+
+  case 'POST admin/orders/akses': {
+    require_admin();
+    $o = row('SELECT * FROM scalev_orders WHERE id = ?', [(string) (body()['id'] ?? '')]) ?: fail('Pesanan tidak ditemukan.');
+    if (!empty(body()['paksa'])) { q("UPDATE scalev_orders SET payment_status = 'paid' WHERE id = ?", [$o['id']]); $o['payment_status'] = 'paid'; }
+    lh_json(['ok' => true, 'hasil' => scalev_beri_akses($o)]);
+  }
+
+  case 'GET publik':
+    lh_json(['ok' => true, 'link_beli' => (string) setting('link_beli', ''), 'link_keluarga' => (string) setting('link_keluarga', ''), 'link_upgrade' => (string) setting('link_upgrade', '')]);
 
   case 'GET health':
     db();

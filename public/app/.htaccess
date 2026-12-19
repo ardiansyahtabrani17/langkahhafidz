@@ -1,0 +1,6 @@
+# Selalu cek versi terbaru (pembaruan aplikasi langsung terasa)
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|css|js|json|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
