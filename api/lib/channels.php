@@ -97,20 +97,32 @@ function email_send(string $to, string $subject, string $html, string $text, str
         . "--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html))
         . "--$boundary--\r\n";
 
+  $msgHeaders = 'To: ' . $to . "\r\nSubject: " . mime_word($subject) . "\r\n" . implode("\r\n", $headers);
+  $err = null;
   if (setting('smtp_pass', '') !== '') {
-    [$ok, $err] = smtp_send($from, $to, 'To: ' . $to . "\r\nSubject: " . mime_word($subject) . "\r\n" . implode("\r\n", $headers), $body);
+    // SMTP dengan login (wajib untuk kirim ke Gmail dsb. dari hosting)
+    [$ok, $err] = smtp_send($from, $to, $msgHeaders, $body);
     log_message('email', 'smtp', $to, $purpose, $ok, $err);
     if ($ok) return [true, null];
+  } else {
+    // Tanpa password: server mail lokal (cukup untuk kotak masuk di hosting ini sendiri)
+    [$ok, $err] = smtp_send($from, $to, $msgHeaders, $body, 'localhost', 25, false);
+    log_message('email', 'lokal', $to, $purpose, $ok, $err);
+    if ($ok) return [true, null];
   }
-  $ok = @mail($to, mime_word($subject), $body, implode("\r\n", $headers), '-f' . $from);
-  log_message('email', 'mail', $to, $purpose, $ok, $ok ? null : 'mail() gagal');
-  return [$ok, $ok ? null : 'Email gagal dikirim'];
+  if (function_exists('mail')) {
+    $ok = @mail($to, mime_word($subject), $body, implode("\r\n", $headers), '-f' . $from);
+    log_message('email', 'mail', $to, $purpose, $ok, $ok ? null : 'mail() gagal');
+    if ($ok) return [true, null];
+  }
+  return [false, $err ?: 'Email gagal dikirim'];
 }
 
 function mime_word(string $s): string { return preg_match('/[^\x20-\x7e]/', $s) ? '=?UTF-8?B?' . base64_encode($s) . '?=' : $s; }
 
-function smtp_send(string $from, string $to, string $headers, string $body): array {
-  $host = setting('smtp_host', 'localhost'); $port = (int) setting('smtp_port', 465);
+function smtp_send(string $from, string $to, string $headers, string $body, ?string $host = null, ?int $port = null, bool $auth = true): array {
+  $host = $host ?? setting('smtp_host', 'localhost'); $port = $port ?? (int) setting('smtp_port', 465);
+  if (!function_exists('stream_socket_client')) return [false, 'Fungsi socket dimatikan di hosting'];
   $user = setting('smtp_user', $from); $pass = setting('smtp_pass', '');
   $fp = @stream_socket_client(($port === 465 ? 'ssl://' : 'tcp://') . "$host:$port", $en, $es, 10,
     STREAM_CLIENT_CONNECT, stream_context_create(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]));
@@ -121,12 +133,12 @@ function smtp_send(string $from, string $to, string $headers, string $body): arr
   try {
     $r = $read(); if (strpos($r, '220') !== 0) throw new RuntimeException(trim($r));
     $ehlo = $cmd('EHLO langkahhafidz', '250');
-    if ($port !== 465 && stripos($ehlo, 'STARTTLS') !== false) {
+    if ($auth && $port !== 465 && stripos($ehlo, 'STARTTLS') !== false) {
       $cmd('STARTTLS', '220');
       stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
       $cmd('EHLO langkahhafidz', '250');
     }
-    $cmd('AUTH LOGIN', '334'); $cmd(base64_encode($user), '334'); $cmd(base64_encode($pass), '235');
+    if ($auth) { $cmd('AUTH LOGIN', '334'); $cmd(base64_encode($user), '334'); $cmd(base64_encode($pass), '235'); }
     $cmd("MAIL FROM:<$from>", '250'); $cmd("RCPT TO:<$to>", '25'); $cmd('DATA', '354');
     $data = preg_replace('/^\./m', '..', $headers . "\r\n\r\n" . $body);
     $cmd($data . "\r\n.", '250'); $cmd('QUIT', '221');
