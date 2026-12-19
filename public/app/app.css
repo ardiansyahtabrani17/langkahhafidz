@@ -411,3 +411,43 @@ body.mode-anak .nav-bawah button.on{color:#E06A45}
 .nilai-batang{font-size:11px;color:var(--redup)}.batang-wrap small{font-size:13px;color:var(--redup)}
 .catatan-oranye{background:#FDEEE3;border-color:#F3C9A8;border-left:5px solid var(--cek)}
 .catatan-hijau{background:#EAF6EF;border-left:5px solid var(--benar)}
+
+/* ===== v6: pengingat, ubah nama, petualangan ===== */
+.baris-pengingat{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.saklar{position:relative;width:52px;height:30px;flex:none}
+.saklar input{opacity:0;width:0;height:0}
+.saklar span{position:absolute;inset:0;background:#C9D6D0;border-radius:99px;transition:.2s;cursor:pointer}
+.saklar span::before{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.saklar input:checked+span{background:var(--hijau)}
+.saklar input:checked+span::before{transform:translateX(22px)}
+.saklar input:disabled+span{opacity:.5}
+#pengingat-tes{margin-top:12px}
+.baris-nama{display:flex;gap:8px;margin-top:10px}
+.input-kecil{height:46px;font-size:17px}
+.dua-petualangan{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.kartu-petualangan{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;border-radius:20px;padding:14px;text-align:left;cursor:pointer;font:inherit;color:var(--tinta)}
+.kartu-petualangan.kuning{background:#FFE29A;box-shadow:0 4px 0 #F2C14E}
+.kartu-petualangan.biru{background:#BFE6FB;box-shadow:0 4px 0 #7CC6EE}
+.kartu-petualangan:active{transform:translateY(3px);box-shadow:none}
+.ikon-p{font-size:32px;line-height:1.1}
+.kartu-petualangan b{font-size:17px}.kartu-petualangan small{font-size:13px}
+.kartu-petualangan i{font-style:normal;font-size:12px;font-weight:700;background:rgba(255,255,255,.7);border-radius:99px;padding:2px 8px;margin-top:6px}
+.lencana-bintang.kecil{font-size:15px;padding:6px 12px}
+.petualangan-isi{padding-top:8px}
+.nuri.kecil{width:86px}
+.kartu-soal{background:#fff;border:2px solid #F1E4C8;border-radius:20px;padding:16px;margin-bottom:14px}
+.soal-ar{font-size:30px;line-height:2;text-align:right;margin:0 0 10px}
+.putar-nuri.kecil{padding:6px 14px 6px 6px;font-size:15px}.putar-nuri.kecil .lingkar-putar{width:38px;height:38px;font-size:15px}
+.pilihan{display:flex;flex-direction:column;gap:10px}
+.opsi{display:flex;align-items:center;gap:12px;background:#fff;border:2.5px solid #E3D9C3;border-radius:18px;padding:12px 14px;cursor:pointer;font:inherit;text-align:right;color:var(--tinta)}
+.opsi .huruf{flex:none;width:34px;height:34px;border-radius:50%;background:var(--anak-kuning,#FFD166);font-weight:800;display:flex;align-items:center;justify-content:center;font-family:'Plus Jakarta Sans',sans-serif}
+.opsi .ar{flex:1;font-size:24px;line-height:1.8}
+.opsi.benar{border-color:var(--benar);background:#E3F5EB}.opsi.salah{border-color:#E06A45;background:#FDE7DF}.opsi.redup{opacity:.5}
+.pesan-kuis{font-size:19px;font-weight:800;text-align:center;margin:14px 0;color:#B4531B}.pesan-kuis.ok{color:var(--benar)}
+.tengah-murottal{text-align:center}.tengah-murottal .soal-ar{text-align:center;min-height:120px}
+.titik-putaran{display:flex;justify-content:center;gap:10px;margin:6px 0 14px}
+.titik-putaran i{width:16px;height:16px;border-radius:50%;background:#E3D9C3}.titik-putaran i.on{background:var(--anak-kuning,#FFD166);box-shadow:0 0 0 3px #F2C14E inset}
+.tombol-putar.besar{width:84px;height:84px;font-size:30px;margin:0 auto}
+.pilih-surat-anak{margin:0 -18px 12px;padding:0 18px}
+.pilih-surat-anak button.on{background:#E06A45}
+.progres-admin{margin-top:14px}

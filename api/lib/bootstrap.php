@@ -44,7 +44,7 @@ function row(string $sql, array $p = []): ?array { $r = q($sql, $p)->fetch(); re
 function now(): string { return date('Y-m-d H:i:s'); }
 
 // ---------- Pengaturan (tabel settings, rahasia dienkripsi) ----------
-const LH_SECRET_KEYS = ['meta_wa_token', 'fonnte_token', 'smtp_pass', 'scalev_webhook_secret'];
+const LH_SECRET_KEYS = ['meta_wa_token', 'fonnte_token', 'smtp_pass', 'scalev_webhook_secret', 'vapid_private'];
 
 function lh_key(): string {
   $s = (string) cfg('app_secret', '');

@@ -79,9 +79,107 @@
       $('#btn-siram').onclick = () => H().mulaiMurajaah(due[0]);
     } else $('#btn-siram').hidden = true;
 
+    const pt = st.petualangan || { kuis: 0, murottal: 0 };
+    $('#sisa-kuis').textContent = `${pt.kuis}/5 hari ini`;
+    $('#sisa-murottal').textContent = `${pt.murottal}/3 hari ini`;
     $('#rajin-judul').textContent = `${st.beruntun} hari rajin!`;
     $('#rajin-sub').textContent = st.beruntun ? `Hebat ${p.name || ''}, ayo teruskan!` : 'Ayo mulai hari ini!';
   };
+
+  // ================= PETUALANGAN SERU =================
+  const acak = a => a[Math.floor(Math.random() * a.length)];
+  const kocok = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
+  const pendek = t => { const k = t.split(/\s+/); return k.length > 7 ? k.slice(0, 7).join(' ') + ' …' : t; };
+  function bukaPetualangan(judul) {
+    $('#petualangan-judul').textContent = judul;
+    const st = H().state(); $('#petualangan-bintang').textContent = `⭐ ${(st && st.bintang) || 0}`;
+    tampil('petualangan');
+  }
+  $('#petualangan-tutup').addEventListener('click', () => { H().berhenti(); LH.taman(); });
+  async function hadiah(jenis) {
+    const r = await api('anak/bintang', { jenis });
+    if (r.ok) { $('#petualangan-bintang').textContent = `⭐ ${r.bintang}`; simpan.set('state_hafalan', r); }
+    return r;
+  }
+  // Surat yang sudah dihafal anak (minimal 1 langkah), untuk bahan kuis
+  async function suratDihafal() {
+    const J = await H().data(), st = H().state();
+    const nomor = [...new Set((st.items || []).map(x => x.surah))];
+    return J.surat.filter(s => nomor.includes(s.n) && s.ayat.length >= 3);
+  }
+
+  // --- Kuis Sambung Ayat ---
+  $('#btn-kuis').addEventListener('click', () => kuis());
+  async function kuis() {
+    bukaPetualangan('Kuis Ayat');
+    const isi = $('#petualangan-isi');
+    const pool = await suratDihafal();
+    if (!pool.length) {
+      isi.innerHTML = `<div class="nuri-baris"><img src="img/nuri.png" alt="" class="nuri"><p class="gelembung">Hafalkan 1 surat dulu ya, nanti Nuri kasih kuisnya! 🌱</p></div>
+        <button class="tombol-anak oranye" id="ke-misi"><span class="ikon-anak">🎙</span><span><b>Ke Misi Hari Ini</b><small>Mulai hafalan pertama</small></span><span>›</span></button>`;
+      $('#ke-misi').onclick = () => LH.taman();
+      return;
+    }
+    const su = acak(pool), i = Math.floor(Math.random() * (su.ayat.length - 1));
+    const soal = su.ayat[i], benar = su.ayat[i + 1];
+    const lain = kocok(su.ayat.filter((a, k) => k !== i && k !== i + 1)).slice(0, 2);
+    while (lain.length < 2) { const s2 = acak(pool); const a2 = acak(s2.ayat); if (a2 !== benar && !lain.includes(a2)) lain.push(a2); }
+    const pilihan = kocok([benar, ...lain]);
+    isi.innerHTML = `<div class="nuri-baris"><img src="img/nuri.png" alt="" class="nuri kecil"><p class="gelembung">Surah ${esc(su.latin)}. Setelah ayat ini, ayat apa ya? 🤔</p></div>
+      <div class="kartu-soal"><p class="ar soal-ar" dir="rtl">${esc(soal.ar)} <span class="nomor-ayat">﴿${H().angkaArab(soal.n)}﴾</span></p>
+        <button class="putar-nuri kecil" id="dengar-soal"><span class="lingkar-putar">▶</span><span>Dengar ayatnya</span></button></div>
+      <div class="pilihan" id="pilihan">${pilihan.map((a, k) => `<button class="opsi" data-k="${k}"><span class="huruf">${'ABC'[k]}</span><span class="ar" dir="rtl">${esc(pendek(a.ar))}</span></button>`).join('')}</div>
+      <div id="hasil-kuis"></div>`;
+    $('#dengar-soal').onclick = () => H().putar([soal.g], {});
+    $('#pilihan').onclick = async e => {
+      const b = e.target.closest('.opsi'); if (!b || $('#pilihan').dataset.selesai) return;
+      $('#pilihan').dataset.selesai = '1';
+      const dipilih = pilihan[+b.dataset.k], ok = dipilih === benar;
+      $$('#pilihan .opsi').forEach((o, k) => o.classList.add(pilihan[k] === benar ? 'benar' : (o === b ? 'salah' : 'redup')));
+      let pesan = ok ? 'Masya Allah, benar! 🎉' : `Hampir! Jawabannya ayat ${benar.n}. Ayo coba lagi!`;
+      if (ok) { const r = await hadiah('kuis'); pesan += r.dapat ? ` +${r.dapat} ⭐` : ` ${r.pesan || ''}`; }
+      $('#hasil-kuis').innerHTML = `<p class="pesan-kuis ${ok ? 'ok' : ''}">${pesan}</p>
+        <button class="tombol-anak oranye" id="soal-lagi"><span class="ikon-anak">🧩</span><span><b>Soal berikutnya</b><small>Tebak ayat lagi</small></span><span>›</span></button>`;
+      $('#soal-lagi').onclick = kuis;
+      if (ok) H().putar([benar.g], {});
+    };
+  }
+
+  // --- Murottal Anak (dengar 3x) ---
+  $('#btn-murottal').addEventListener('click', () => murottal());
+  async function murottal(nSurat) {
+    bukaPetualangan('Murottal Anak');
+    const J = await H().data(), st = H().state();
+    const next = H().langkahBerikut();
+    const dihafal = await suratDihafal();
+    const daftar = [...(next ? [next.su] : []), ...dihafal.filter(s => !next || s.n !== next.su.n)].slice(0, 6);
+    if (!daftar.length) daftar.push(J.surat[0]);
+    const su = daftar.find(s => s.n === nSurat) || daftar[0];
+    const isi = $('#petualangan-isi');
+    isi.innerHTML = `<div class="nuri-baris"><img src="img/nuri.png" alt="" class="nuri kecil"><p class="gelembung">Dengarkan Surah ${esc(su.latin)} sampai 3 kali ya. Ikuti pelan-pelan! 🎧</p></div>
+      <div class="filter pilih-surat-anak">${daftar.map(s => `<button data-n="${s.n}" class="${s.n === su.n ? 'on' : ''}">${esc(s.latin)}</button>`).join('')}</div>
+      <div class="kartu-soal tengah-murottal"><p class="ar soal-ar" dir="rtl" id="ayat-murottal">${esc(su.ayat[0].ar)}</p>
+        <div class="titik-putaran" id="putaran"><i></i><i></i><i></i></div>
+        <button class="tombol-putar besar" id="putar-murottal">▶</button><p class="redup kecil" id="status-murottal">Ketuk untuk mulai</p></div>`;
+    $$('.pilih-surat-anak button').forEach(b => b.onclick = () => { H().berhenti(); murottal(+b.dataset.n); });
+    let putaran = 0;
+    const tandai = () => $$('#putaran i').forEach((t, k) => t.classList.toggle('on', k < putaran));
+    $('#putar-murottal').onclick = () => {
+      if (H().sedangPutar()) { H().berhenti(); return; }
+      const g = su.ayat.map(a => a.g), urut = [...g, ...g, ...g];
+      putaran = 0; tandai(); $('#putar-murottal').textContent = '❚❚';
+      H().putar(urut, {
+        onAyat: i => { const a = su.ayat[i % su.ayat.length]; const el = $('#ayat-murottal'); if (el) el.textContent = a.ar; putaran = Math.floor(i / su.ayat.length); tandai(); const s = $('#status-murottal'); if (s) s.textContent = `Putaran ${putaran + 1} dari 3 · ayat ${a.n}`; },
+        onSelesai: async berhenti => {
+          const b = $('#putar-murottal'); if (b) b.textContent = '▶';
+          if (berhenti) { const s = $('#status-murottal'); if (s) s.textContent = 'Dijeda. Ketuk untuk mulai lagi dari awal.'; return; }
+          putaran = 3; tandai();
+          const r = await hadiah('murottal');
+          const s = $('#status-murottal'); if (s) s.textContent = r.dapat ? `Masya Allah, 3 kali selesai! +${r.dapat} ⭐` : (r.pesan || 'Selesai!');
+        },
+      });
+    };
+  }
 
   // ================= BINTANGKU =================
   LH.bintangku = async () => {

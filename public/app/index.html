@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=6">
 </head>
 <body>
 <div id="app">
@@ -229,9 +229,20 @@
       <h3 class="judul-taman">🌷 Taman Hafalanku</h3>
       <div class="taman" id="kebun"></div>
       <button class="tombol-anak hijau" id="btn-siram" hidden><span class="ikon-anak">💧</span><span><b id="siram-judul">Siram</b><small>Muraja'ah · +5 ⭐</small></span><span>›</span></button>
+      <h3 class="judul-taman">🎈 Petualangan Seru</h3>
+      <div class="dua-petualangan">
+        <button class="kartu-petualangan kuning" id="btn-kuis"><span class="ikon-p">🧩</span><b>Kuis Ayat</b><small>Sambung ayat · +5 ⭐</small><i id="sisa-kuis"></i></button>
+        <button class="kartu-petualangan biru" id="btn-murottal"><span class="ikon-p">🎧</span><b>Murottal Anak</b><small>Dengar 3x · +3 ⭐</small><i id="sisa-murottal"></i></button>
+      </div>
       <div class="kartu-rajin" id="kartu-rajin"><span class="api-besar">🔥</span><div><b id="rajin-judul">0 hari rajin</b><small id="rajin-sub">Ayo mulai hari ini!</small></div></div>
     </div>
     <nav class="nav-bawah"></nav>
+  </section>
+
+  <section class="layar layar-anak" id="petualangan">
+    <div class="bendera"></div>
+    <div class="sesi-atas"><button class="ikon-tombol" id="petualangan-tutup" aria-label="Kembali">←</button><h1 id="petualangan-judul">Kuis Ayat</h1><span class="lencana-bintang kecil" id="petualangan-bintang">⭐ 0</span></div>
+    <div class="isi anak-isi petualangan-isi" id="petualangan-isi"></div>
   </section>
 
   <section class="layar layar-anak" id="bintangku">
@@ -258,9 +269,22 @@
         <button data-menu="keluarga"><span class="ikon-menu">👨‍👩‍👧</span>Profil Keluarga</button>
         <button data-menu="laporan"><span class="ikon-menu">📊</span>Laporan Anak</button>
       </div>
+      <div class="kartu" id="kartu-pengingat">
+        <h3>🔔 Pengingat harian</h3>
+        <p class="redup kecil" id="pengingat-info">Notifikasi di HP saat waktunya hafalan &amp; muraja'ah.</p>
+        <div class="baris-pengingat">
+          <label class="saklar"><input type="checkbox" id="pengingat-aktif"><span></span></label>
+          <span>Ingatkan jam</span>
+          <select id="pengingat-jam" class="pilih-qari">
+            <option>05:30</option><option>06:00</option><option>07:00</option><option>12:30</option><option>16:00</option><option>18:30</option><option>19:30</option><option selected>20:00</option><option>21:00</option><option>22:00</option>
+          </select>
+        </div>
+        <button class="pil pil-kecil" id="pengingat-tes" hidden>Kirim notifikasi tes</button>
+      </div>
       <div class="kartu">
         <h3>Akun saya</h3>
         <p id="akun-info" class="redup"></p>
+        <form id="form-nama" class="baris-nama"><input class="input input-kecil" id="input-nama" maxlength="60" placeholder="Nama panggilan"><button class="pil pil-kecil pil-hijau">Simpan</button></form>
       </div>
       <div class="kartu">
         <h3>Paket saya</h3>
@@ -302,9 +326,9 @@
 
   <div class="toast" id="toast" role="status"></div>
 </div>
-<script src="app.js?v=5"></script>
-<script src="hafalan.js?v=5"></script>
-<script src="ibadah.js?v=5"></script>
-<script src="anak.js?v=5"></script>
+<script src="app.js?v=6"></script>
+<script src="hafalan.js?v=6"></script>
+<script src="ibadah.js?v=6"></script>
+<script src="anak.js?v=6"></script>
 </body>
 </html>

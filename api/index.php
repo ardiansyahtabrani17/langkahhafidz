@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/channels.php';
 require __DIR__ . '/lib/scalev.php';
+require __DIR__ . '/lib/push.php';
 
 date_default_timezone_set('Asia/Jakarta');
 header('X-Content-Type-Options: nosniff');
@@ -105,7 +106,8 @@ function hafalan_state(int $pid): array {
     'beruntun' => hitung_beruntun($pid),
     'hari_ini' => (int) (row('SELECT detik FROM aktivitas WHERE profile_id = ? AND tanggal = CURDATE()', [$pid])['detik'] ?? 0),
     'tanggal' => date('Y-m-d'),
-    'bintang' => (int) (row('SELECT COALESCE(SUM(hafal_baru * 10 + murajaah * 5), 0) b FROM aktivitas WHERE profile_id = ?', [$pid])['b'] ?? 0),
+    'bintang' => (int) (row('SELECT COALESCE(SUM(hafal_baru * 10 + murajaah * 5 + bintang_bonus), 0) b FROM aktivitas WHERE profile_id = ?', [$pid])['b'] ?? 0),
+    'petualangan' => row('SELECT kuis, murottal FROM aktivitas WHERE profile_id = ? AND tanggal = CURDATE()', [$pid]) ?: ['kuis' => 0, 'murottal' => 0],
     'profil' => $pid,
   ];
 }
@@ -278,6 +280,58 @@ switch ("$method $route") {
     ]);
   }
 
+
+  // ================= PENGINGAT HARIAN (web push) =================
+  case 'GET pengingat/status': {
+    $m = require_member();
+    $ep = (string) ($_GET['ep'] ?? '');
+    $s = $ep !== '' ? row('SELECT jam, aktif FROM push_subs WHERE endpoint_hash = ? AND member_id = ?', [hash('sha256', $ep), $m['id']]) : null;
+    lh_json(['ok' => true, 'aktif' => $s ? (bool) $s['aktif'] : false, 'jam' => $s['jam'] ?? '20:00']);
+  }
+
+  case 'POST pengingat/simpan': {
+    $m = require_member(); $b = body();
+    $sub = $b['subscription'] ?? [];
+    $ep = (string) ($sub['endpoint'] ?? '');
+    if (!preg_match('#^https://[^\s]+$#', $ep) || strlen($ep) > 600) fail('Langganan notifikasi tidak valid.');
+    $jam = preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) ($b['jam'] ?? '')) ? $b['jam'] : '20:00';
+    $aktif = !isset($b['aktif']) || $b['aktif'] ? 1 : 0;
+    q('INSERT INTO push_subs (member_id, endpoint, endpoint_hash, jam, aktif, user_agent, created_at) VALUES (?,?,?,?,?,?,?)
+       ON DUPLICATE KEY UPDATE member_id = VALUES(member_id), jam = VALUES(jam), aktif = VALUES(aktif), gagal = 0',
+      [$m['id'], $ep, hash('sha256', $ep), $jam, $aktif, substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255), now()]);
+    lh_json(['ok' => true, 'jam' => $jam, 'aktif' => (bool) $aktif]);
+  }
+
+  case 'POST pengingat/tes': {
+    $m = require_member();
+    $ep = (string) (body()['endpoint'] ?? '');
+    $s = row('SELECT * FROM push_subs WHERE endpoint_hash = ? AND member_id = ?', [hash('sha256', $ep), $m['id']]) ?: fail('Aktifkan pengingat dulu.');
+    if (!rate_hit('pushtes:' . $m['id'], 5, 3600)) fail('Terlalu sering mencoba.', 429);
+    $kode = push_kirim($s['endpoint']);
+    lh_json(['ok' => $kode >= 200 && $kode < 300, 'kode' => $kode]);
+  }
+
+  case 'GET pengingat/isi': {
+    // dipanggil service worker saat notifikasi masuk
+    $s = session_current(false);
+    if (!$s) lh_json(['ok' => true, 'judul' => 'Langkah Hafidz', 'isi' => "Waktunya hafalan & muraja'ah. Yuk, 20 menit saja."]);
+    lh_json(['ok' => true] + isi_pengingat((int) $s['member_id']));
+  }
+
+  // ================= PETUALANGAN SERU (Mode Anak) =================
+  case 'POST anak/bintang': {
+    $m = require_member(); $pid = profil_aktif($m);
+    $jenis = (string) (body()['jenis'] ?? '');
+    $aturan = ['kuis' => [5, 5], 'murottal' => [3, 3]]; // [bintang, batas per hari]
+    if (!isset($aturan[$jenis])) fail('Jenis tidak dikenal.');
+    [$bintang, $batas] = $aturan[$jenis];
+    $hari = row('SELECT kuis, murottal FROM aktivitas WHERE profile_id = ? AND tanggal = CURDATE()', [$pid]) ?: ['kuis' => 0, 'murottal' => 0];
+    if ((int) $hari[$jenis] >= $batas) lh_json(['ok' => true, 'dapat' => 0, 'pesan' => 'Bintang hari ini untuk permainan ini sudah penuh. Besok lagi ya!'] + hafalan_state($pid));
+    q("INSERT INTO aktivitas (profile_id, tanggal, bintang_bonus, $jenis) VALUES (?, CURDATE(), ?, 1)
+       ON DUPLICATE KEY UPDATE bintang_bonus = bintang_bonus + VALUES(bintang_bonus), $jenis = $jenis + 1", [$pid, $bintang]);
+    lh_json(['ok' => true, 'dapat' => $bintang] + hafalan_state($pid));
+  }
+
   // ================= ADMIN =================
   case 'POST admin/auth/request': {
     $email = norm_email((string) (body()['email'] ?? ''));
@@ -359,6 +413,26 @@ switch ("$method $route") {
     lh_json(['ok' => true, 'id' => $id]);
   }
 
+
+  case 'GET admin/members/progres': {
+    require_admin();
+    $id = (int) ($_GET['id'] ?? 0);
+    $out = [];
+    foreach (q('SELECT id, kind, name, umur FROM profiles WHERE member_id = ? ORDER BY kind, id', [$id])->fetchAll() as $p) {
+      $st = hafalan_state((int) $p['id']);
+      $out[] = $p + [
+        'bagian_hafal' => count($st['items']),
+        'jatuh_tempo' => count(array_filter($st['items'], fn($x) => $x['next'] <= $st['tanggal'])),
+        'beruntun' => $st['beruntun'], 'bintang' => $st['bintang'],
+        'terakhir' => row('SELECT MAX(tanggal) t FROM aktivitas WHERE profile_id = ?', [$p['id']])['t'],
+        'menit_7hari' => (int) round(((int) (row('SELECT COALESCE(SUM(detik),0) d FROM aktivitas WHERE profile_id = ? AND tanggal > DATE_SUB(CURDATE(), INTERVAL 7 DAY)', [$p['id']])['d'])) / 60),
+        'setoran' => q('SELECT surah, langkah, jenis, hasil, skor, detail, created_at FROM setoran WHERE profile_id = ? ORDER BY id DESC LIMIT 5', [$p['id']])->fetchAll(),
+      ];
+    }
+    lh_json(['ok' => true, 'profil' => $out,
+      'pengingat' => q('SELECT jam, aktif, last_sent FROM push_subs WHERE member_id = ?', [$id])->fetchAll()]);
+  }
+
   case 'POST admin/members/logout_all': {
     require_admin();
     q('DELETE FROM sessions WHERE member_id = ? AND is_admin = 0', [(int) (body()['id'] ?? 0)]);
@@ -431,7 +505,7 @@ switch ("$method $route") {
   }
 
   case 'GET publik':
-    lh_json(['ok' => true, 'link_beli' => (string) setting('link_beli', ''), 'link_keluarga' => (string) setting('link_keluarga', ''), 'link_upgrade' => (string) setting('link_upgrade', '')]);
+    lh_json(['ok' => true, 'link_beli' => (string) setting('link_beli', ''), 'link_keluarga' => (string) setting('link_keluarga', ''), 'link_upgrade' => (string) setting('link_upgrade', ''), 'vapid' => vapid_keys()[0]]);
 
   case 'GET health':
     db();

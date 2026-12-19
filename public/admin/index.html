@@ -43,7 +43,7 @@ label{display:block;font-weight:700;font-size:13px;margin-bottom:4px}.bantu{colo
 .masuk form{text-align:left;margin-top:20px}.masuk .tombol{width:100%;margin-top:12px;padding:12px}
 .err{color:#B4531B;min-height:22px;margin-top:8px}
 .modal{position:fixed;inset:0;background:rgba(31,42,46,.45);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:10;overflow:auto}
-.modal[hidden]{display:none}.modal .kartu{width:100%;max-width:640px}
+.modal[hidden]{display:none}.progres-admin{border-top:1px solid #EAE3D3;margin-top:10px;padding-top:8px}.progres-admin h3{font-size:15px;margin:4px 0 8px}.profil-progres{background:#FBF7EF;border-radius:12px;padding:10px 12px;margin-bottom:10px}.angka-progres{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:6px 0}.angka-progres b{font-size:16px;color:#0F5D4E}.tabel-mini{width:100%;font-size:12.5px;border-collapse:collapse;margin-top:6px}.tabel-mini th,.tabel-mini td{text-align:left;padding:4px 6px;border-bottom:1px solid #EAE3D3}.modal .kartu{width:100%;max-width:640px}
 .kaki{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
 .redup{color:var(--redup)}.kecil{font-size:13px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}.toast.on{opacity:1}
@@ -176,6 +176,7 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
       <div><label>Catatan</label><input name="note"></div>
     </div>
     <p class="redup kecil" id="m-info"></p>
+    <div id="m-progres" class="progres-admin" hidden></div>
     <p class="err" id="m-err"></p>
     <div class="kaki"><button type="button" class="tombol garis" id="m-keluarkan" hidden>Keluarkan dari semua HP</button><span style="flex:1"></span>
       <button type="button" class="tombol garis" id="m-batal">Batal</button><button class="tombol">Simpan</button></div>
@@ -261,7 +262,23 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
       $('#m-info').textContent = `Sumber: ${m.source} · dibuat ${tgl(m.created_at)} · terakhir masuk ${tgl(m.last_login_at)}`;
     } else { f.plan_main.checked = true; $('#m-info').textContent = ''; }
     $('#m-keluarkan').hidden = !m;
+    $('#m-progres').hidden = !m; $('#m-progres').innerHTML = m ? '<p class="redup kecil">Memuat progres…</p>' : '';
     $('#modal').hidden = false; f.name.focus();
+    if (m) muatProgres(m.id);
+  }
+  const SURAT = {78:'An-Naba',79:"An-Nazi'at",80:"'Abasa",81:'At-Takwir',82:'Al-Infitar',83:'Al-Mutaffifin',84:'Al-Insyiqaq',85:'Al-Buruj',86:'At-Tariq',87:"Al-A'la",88:'Al-Gasyiyah',89:'Al-Fajr',90:'Al-Balad',91:'Asy-Syams',92:'Al-Lail',93:'Ad-Duha',94:'Asy-Syarh',95:'At-Tin',96:"Al-'Alaq",97:'Al-Qadr',98:'Al-Bayyinah',99:'Az-Zalzalah',100:"Al-'Adiyat",101:"Al-Qari'ah",102:'At-Takasur',103:"Al-'Asr",104:'Al-Humazah',105:'Al-Fil',106:'Quraisy',107:"Al-Ma'un",108:'Al-Kausar',109:'Al-Kafirun',110:'An-Nasr',111:'Al-Lahab',112:'Al-Ikhlas',113:'Al-Falaq',114:'An-Nas'};
+  async function muatProgres(id) {
+    const r = await api('admin/members/progres&id=' + id), el = $('#m-progres');
+    if (+f.id.value !== id) return;
+    if (!r.ok) { el.innerHTML = `<p class="err">${esc(r.error || 'Gagal memuat progres')}</p>`; return; }
+    const hasil = { lancar: '✓ lancar', ragu: '↻ perlu diulang' };
+    const peng = r.pengingat.length ? r.pengingat.map(p => `${p.aktif == 1 ? 'aktif' : 'mati'} jam ${esc(p.jam)}`).join(', ') : 'belum diaktifkan';
+    el.innerHTML = `<h3>Progres hafalan</h3>` + (r.profil.length ? r.profil.map(p => `
+      <div class="profil-progres"><b>${p.kind === 'anak' ? '🧒 ' : ''}${esc(p.name || 'Profil')}</b>
+        <div class="angka-progres"><span><b>${p.bagian_hafal}</b> bagian hafal</span><span><b>${p.jatuh_tempo}</b> muraja'ah tertunda</span><span><b>${p.beruntun}</b> hari beruntun</span><span><b>${p.menit_7hari}</b> menit / 7 hari</span>${p.kind === 'anak' ? `<span><b>${p.bintang}</b> ⭐</span>` : ''}</div>
+        <p class="redup kecil">Terakhir aktif: ${p.terakhir ? esc(p.terakhir) : 'belum pernah'}</p>
+        ${p.setoran.length ? `<table class="tabel-mini"><tr><th>Setoran</th><th>Hasil</th><th>Skor</th><th>Waktu</th></tr>${p.setoran.map(s => `<tr><td>${esc(SURAT[s.surah] || s.surah)} · bag. ${+s.langkah + 1}${s.jenis === 'murajaah' ? " (muraja'ah)" : ''}</td><td>${esc(hasil[s.hasil] || s.hasil)}</td><td>${s.skor === null ? '—' : esc(s.skor) + '%'}</td><td>${tgl(s.created_at)}</td></tr>`).join('')}</table>` : '<p class="redup kecil">Belum ada setoran.</p>'}
+      </div>`).join('') : '<p class="redup kecil">Belum ada profil.</p>') + `<p class="redup kecil">Pengingat harian: ${peng}</p>`;
   }
   $('#m-batal').onclick = () => $('#modal').hidden = true;
   $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').hidden = true; };

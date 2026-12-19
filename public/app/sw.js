@@ -1,7 +1,7 @@
 // Service worker Langkah Hafidz: kerangka aplikasi tersimpan supaya cepat & bisa dibuka saat sinyal lemah.
-const VERSI = 'lh-v5';
-const KERANGKA = ['./', 'index.html', 'app.css?v=5', 'app.js?v=5', 'ibadah.js?v=5', 'anak.js?v=5', 'img/nuri.png', 'data/doa.json', 'data/husna.json', 'manifest.webmanifest', 'img/ikon.svg', 'img/ikon-192.png',
-  'img/ilustrasi-dewasa.jpg', 'img/ilustrasi-anak.jpg', 'hafalan.js?v=5', 'data/juz30.json', 'data/surat.json'];
+const VERSI = 'lh-v6';
+const KERANGKA = ['./', 'index.html', 'app.css?v=6', 'app.js?v=6', 'ibadah.js?v=6', 'anak.js?v=6', 'img/nuri.png', 'data/doa.json', 'data/husna.json', 'manifest.webmanifest', 'img/ikon.svg', 'img/ikon-192.png',
+  'img/ilustrasi-dewasa.jpg', 'img/ilustrasi-anak.jpg', 'hafalan.js?v=6', 'data/juz30.json', 'data/surat.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSI).then(c => c.addAll(KERANGKA)).then(() => self.skipWaiting()));
@@ -23,4 +23,20 @@ self.addEventListener('fetch', e => {
       const salin = res.clone(); caches.open(VERSI).then(c => c.put(e.request, salin)); return res;
     })));
   }
+});
+
+// Pengingat harian: push tanpa isi, isinya diambil dari server saat notifikasi masuk.
+self.addEventListener('push', e => {
+  e.waitUntil(fetch('../api/index.php?r=pengingat/isi', { credentials: 'include', cache: 'no-store' })
+    .then(r => r.json()).catch(() => ({ judul: 'Langkah Hafidz', isi: "Waktunya hafalan & muraja'ah. Yuk, 20 menit saja." }))
+    .then(d => self.registration.showNotification(d.judul || 'Langkah Hafidz', {
+      body: d.isi || '', icon: 'img/ikon-192.png', badge: 'img/ikon-192.png', tag: 'pengingat-harian', renotify: true,
+    })));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    for (const w of ws) if (w.url.includes('/app/')) return w.focus();
+    return self.clients.openWindow('./');
+  }));
 });

@@ -178,7 +178,7 @@
     audio.src = QARI[qari].url(a.daftar[a.i]);
     audio.playbackRate = kecepatan;
     a.onAyat && a.onAyat(a.i, a.kali);
-    audio.play().catch(() => { toast('Audio belum bisa diputar. Cek sambungan internet.'); const s = a.onSelesai; antrian = null; s && s(); });
+    audio.play().catch(() => { toast('Audio belum bisa diputar. Cek sambungan internet.'); const s = a.onSelesai; antrian = null; s && s('gagal'); });
   }
   audio.addEventListener('ended', () => {
     const a = antrian; if (!a) return;
@@ -186,7 +186,7 @@
     if (a.kali >= a.ulang) { a.kali = 0; a.i++; }
     setTimeout(mainkan, 350);
   });
-  audio.addEventListener('error', () => { if (antrian) { toast('Audio gagal dimuat. Cek sambungan internet.'); const s = antrian.onSelesai; antrian = null; s && s(); } });
+  audio.addEventListener('error', () => { if (antrian) { toast('Audio gagal dimuat. Cek sambungan internet.'); const s = antrian.onSelesai; antrian = null; s && s('gagal'); } });
   function berhenti() { const a = antrian; antrian = null; audio.pause(); if (a && a.onSelesai) a.onSelesai(true); }
   const sedangPutar = () => !!antrian;
 

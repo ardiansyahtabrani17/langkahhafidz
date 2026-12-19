@@ -208,8 +208,74 @@
     const p = a.plans || {};
     const baris = [['Hafalan Juz 30', p.juz30], ['Hafalan Juz 1–29', p.juz1_29], ['Paket Keluarga (Mode Anak)', p.keluarga]];
     $('#daftar-paket').innerHTML = baris.map(([n, on]) => `<li>${n}<b class="${on ? 'aktif' : 'terkunci'}">${on ? 'Aktif' : '🔒 Terkunci'}</b></li>`).join('');
+    $('#input-nama').value = a.name || '';
     tampil('lainnya');
+    aturPengingat();
   }
+
+  // ---------- Ubah nama ----------
+  $('#form-nama').addEventListener('submit', async e => {
+    e.preventDefault();
+    const nama = $('#input-nama').value.trim();
+    if (!nama) return toast('Nama belum diisi');
+    const r = await api('me/name', { name: nama });
+    if (!r.ok) return toast(r.error);
+    anggota.name = nama; toast('Nama tersimpan'); bukaLainnya();
+  });
+
+  // ---------- Pengingat harian (web push) ----------
+  let vapid = '';
+  const bisaPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const diLayarUtama = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const iPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+  function b64keArray(b) { const p = '='.repeat((4 - b.length % 4) % 4); const r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); }
+  async function langgananSaatIni() { const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
+  async function aturPengingat() {
+    const info = $('#pengingat-info'), cb = $('#pengingat-aktif'), jam = $('#pengingat-jam');
+    if (!bisaPush()) {
+      cb.disabled = true; jam.disabled = true;
+      info.textContent = iPhone() && !diLayarUtama()
+        ? 'Di iPhone, pengingat bisa aktif setelah aplikasi ditaruh di layar utama: ketuk tombol Bagikan, lalu "Tambahkan ke Layar Utama".'
+        : 'Browser ini belum mendukung notifikasi. Coba buka lewat Chrome.';
+      return;
+    }
+    try {
+      const sub = await langgananSaatIni();
+      if (sub) {
+        const r = await api('pengingat/status&ep=' + encodeURIComponent(sub.endpoint));
+        cb.checked = !!(r.ok && r.aktif); if (r.ok && r.jam) jam.value = r.jam;
+      } else cb.checked = false;
+    } catch { cb.checked = false; }
+    $('#pengingat-tes').hidden = !cb.checked;
+    info.textContent = cb.checked ? `Aktif. Notifikasi muncul sekitar jam ${jam.value} kalau ada hafalan atau muraja'ah yang belum dikerjakan.` : "Notifikasi di HP saat waktunya hafalan & muraja'ah.";
+  }
+  async function simpanPengingat(aktif) {
+    const cb = $('#pengingat-aktif');
+    try {
+      if (aktif) {
+        const izin = await Notification.requestPermission();
+        if (izin !== 'granted') { cb.checked = false; return toast('Izin notifikasi ditolak. Aktifkan di pengaturan browser ya.'); }
+        if (!vapid) { const p = await api('publik'); vapid = p.vapid || ''; }
+        const reg = await navigator.serviceWorker.ready;
+        const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64keArray(vapid) });
+        const r = await api('pengingat/simpan', { subscription: sub.toJSON(), jam: $('#pengingat-jam').value, aktif: true });
+        if (!r.ok) throw new Error(r.error);
+        toast('Pengingat aktif jam ' + r.jam);
+      } else {
+        const sub = await langgananSaatIni();
+        if (sub) await api('pengingat/simpan', { subscription: sub.toJSON(), jam: $('#pengingat-jam').value, aktif: false });
+        toast('Pengingat dimatikan');
+      }
+    } catch (e) { cb.checked = false; toast('Pengingat belum bisa diaktifkan di HP ini.'); }
+    aturPengingat();
+  }
+  $('#pengingat-aktif').addEventListener('change', e => simpanPengingat(e.target.checked));
+  $('#pengingat-jam').addEventListener('change', () => { if ($('#pengingat-aktif').checked) simpanPengingat(true); });
+  $('#pengingat-tes').addEventListener('click', async () => {
+    const sub = await langgananSaatIni(); if (!sub) return;
+    const r = await api('pengingat/tes', { endpoint: sub.endpoint });
+    toast(r.ok ? 'Notifikasi tes dikirim. Tunggu beberapa detik.' : (r.error || 'Gagal mengirim tes'));
+  });
   $('#btn-keluar').addEventListener('click', async () => {
     if (!confirm('Keluar dari aplikasi? Nanti perlu kode lagi untuk masuk.')) return;
     await api('auth/logout', {});

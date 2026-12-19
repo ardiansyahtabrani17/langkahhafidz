@@ -1,6 +1,6 @@
 <?php
 // Migrasi otomatis: dijalankan saat koneksi DB pertama. Aman dijalankan berulang.
-const LH_SCHEMA_VERSION = 4;
+const LH_SCHEMA_VERSION = 5;
 
 function lh_migrate(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
@@ -166,6 +166,23 @@ function lh_migrate(PDO $pdo): void {
         detail VARCHAR(255) NULL,
         created_at DATETIME NOT NULL,
         KEY ix_profil (profile_id, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ],
+    5 => [
+      "ALTER TABLE aktivitas ADD COLUMN bintang_bonus SMALLINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN kuis SMALLINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN murottal SMALLINT UNSIGNED NOT NULL DEFAULT 0",
+      "CREATE TABLE IF NOT EXISTS push_subs (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        member_id INT UNSIGNED NOT NULL,
+        endpoint VARCHAR(600) NOT NULL,
+        endpoint_hash CHAR(64) NOT NULL,
+        jam CHAR(5) NOT NULL DEFAULT '20:00',
+        aktif TINYINT(1) NOT NULL DEFAULT 1,
+        last_sent DATE NULL,
+        gagal TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        user_agent VARCHAR(255) NULL,
+        created_at DATETIME NOT NULL,
+        UNIQUE KEY uq_ep (endpoint_hash),
+        KEY ix_member (member_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ],
   ];
