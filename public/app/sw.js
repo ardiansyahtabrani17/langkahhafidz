@@ -1,15 +1,27 @@
 // Service worker Langkah Hafidz: kerangka aplikasi tersimpan supaya cepat & bisa dibuka saat sinyal lemah.
-const VERSI = 'lh-v10';
-const KERANGKA = ['./', 'index.html', 'app.css?v=10', 'app.js?v=10', 'ibadah.js?v=10', 'anak.js?v=10', 'img/nuri.png', 'data/doa.json', 'data/husna.json', 'manifest.webmanifest', 'img/ikon.svg', 'img/ikon-192.png',
-  'img/ilustrasi-dewasa.jpg', 'img/ilustrasi-anak.jpg', 'hafalan.js?v=10', 'data/juz30.json', 'data/surat.json'];
+const VERSI = 'lh-v11';
 
-self.addEventListener('install', e => {
+// Aplikasi yang dulu dipasang dari alamat lama (langkahhafidz.autodigital.id) tertahan di versi lama.
+// Di alamat lama, service worker ini menghapus dirinya + cache, lalu memindahkan aplikasi ke langkahhafidz.id.
+const ALAMAT_LAMA = location.hostname === 'langkahhafidz.autodigital.id';
+if (ALAMAT_LAMA) {
+  self.addEventListener('install', () => self.skipWaiting());
+  self.addEventListener('activate', e => e.waitUntil((async () => {
+    for (const k of await caches.keys()) await caches.delete(k);
+    await self.registration.unregister();
+    for (const w of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) w.navigate('https://langkahhafidz.id/app/').catch(() => {});
+  })()));
+}
+const KERANGKA = ['./', 'index.html', 'app.css?v=11', 'app.js?v=11', 'ibadah.js?v=11', 'anak.js?v=11', 'img/nuri.png', 'data/doa.json', 'data/husna.json', 'manifest.webmanifest', 'img/ikon.svg', 'img/ikon-192.png',
+  'img/ilustrasi-dewasa.jpg', 'img/ilustrasi-anak.jpg', 'hafalan.js?v=11', 'data/juz30.json', 'data/surat.json'];
+
+if (!ALAMAT_LAMA) self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSI).then(c => c.addAll(KERANGKA)).then(() => self.skipWaiting()));
 });
-self.addEventListener('activate', e => {
+if (!ALAMAT_LAMA) self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSI).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-self.addEventListener('fetch', e => {
+if (!ALAMAT_LAMA) self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.pathname.includes('/api/')) return; // data selalu dari server
   if (url.origin === location.origin) {

@@ -223,7 +223,7 @@
   }
 
   LH.profilKeluarga = async (baruMasuk) => {
-    LH.bukaIbadah('Profil Keluarga');
+    LH.bukaIbadah('Profil Keluarga', 'beranda');
     const [r, hp] = await Promise.all([api('profil'), api('profil/hp')]);
     const tersambung = (hp.ok && hp.hp) || {};
     const isi = $('#ibadah-isi');

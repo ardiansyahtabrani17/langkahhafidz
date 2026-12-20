@@ -340,7 +340,15 @@
     if (r.offline && simpan.get('pernah_masuk')) { bukaBeranda(); toast('Sedang offline'); return; }
     simpan.get('onboarding') ? bukaLogin() : tampil('onboarding');
   })();
-  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => {
+    const adaSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+    // versi baru aktif → muat ulang sekali supaya fitur baru langsung muncul
+    let dimuat = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (adaSW && !dimuat) { dimuat = true; location.reload(); } });
+  });
   // tandai perangkat yang pernah berhasil masuk (untuk mode offline)
   new MutationObserver(() => { if ($('#beranda').hasAttribute('data-aktif') && anggota) simpan.set('pernah_masuk', true); })
     .observe($('#beranda'), { attributes: true });

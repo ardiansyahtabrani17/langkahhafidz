@@ -3,6 +3,7 @@
 RewriteEngine On
 RewriteCond %{HTTP_HOST} ^langkahhafidz\.autodigital\.id$ [NC]
 RewriteCond %{REQUEST_URI} !^/api/
+RewriteCond %{REQUEST_URI} !^/app/sw\.js$
 RewriteCond %{REQUEST_URI} !^/\.well-known/
 RewriteRule ^(.*)$ https://langkahhafidz.id/$1 [R=301,L]
 RewriteCond %{HTTP_HOST} ^www\.langkahhafidz\.id$ [NC]
