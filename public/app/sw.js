@@ -1,7 +1,7 @@
 // Service worker Langkah Hafidz: kerangka aplikasi tersimpan supaya cepat & bisa dibuka saat sinyal lemah.
-const VERSI = 'lh-v6';
-const KERANGKA = ['./', 'index.html', 'app.css?v=6', 'app.js?v=6', 'ibadah.js?v=6', 'anak.js?v=6', 'img/nuri.png', 'data/doa.json', 'data/husna.json', 'manifest.webmanifest', 'img/ikon.svg', 'img/ikon-192.png',
-  'img/ilustrasi-dewasa.jpg', 'img/ilustrasi-anak.jpg', 'hafalan.js?v=6', 'data/juz30.json', 'data/surat.json'];
+const VERSI = 'lh-v7';
+const KERANGKA = ['./', 'index.html', 'app.css?v=7', 'app.js?v=7', 'ibadah.js?v=7', 'anak.js?v=7', 'img/nuri.png', 'data/doa.json', 'data/husna.json', 'manifest.webmanifest', 'img/ikon.svg', 'img/ikon-192.png',
+  'img/ilustrasi-dewasa.jpg', 'img/ilustrasi-anak.jpg', 'hafalan.js?v=7', 'data/juz30.json', 'data/surat.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSI).then(c => c.addAll(KERANGKA)).then(() => self.skipWaiting()));
@@ -28,7 +28,7 @@ self.addEventListener('fetch', e => {
 // Pengingat harian: push tanpa isi, isinya diambil dari server saat notifikasi masuk.
 self.addEventListener('push', e => {
   e.waitUntil(fetch('../api/index.php?r=pengingat/isi', { credentials: 'include', cache: 'no-store' })
-    .then(r => r.json()).catch(() => ({ judul: 'Langkah Hafidz', isi: "Waktunya hafalan & muraja'ah. Yuk, 20 menit saja." }))
+    .then(r => r.json()).catch(() => ({ judul: 'Langkah Hafidz', isi: "Waktunya hafalan & muraja'ah. Yuk, 5 menit saja." }))
     .then(d => self.registration.showNotification(d.judul || 'Langkah Hafidz', {
       body: d.isi || '', icon: 'img/ikon-192.png', badge: 'img/ikon-192.png', tag: 'pengingat-harian', renotify: true,
     })));

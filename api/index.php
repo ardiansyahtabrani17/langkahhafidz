@@ -314,7 +314,7 @@ switch ("$method $route") {
   case 'GET pengingat/isi': {
     // dipanggil service worker saat notifikasi masuk
     $s = session_current(false);
-    if (!$s) lh_json(['ok' => true, 'judul' => 'Langkah Hafidz', 'isi' => "Waktunya hafalan & muraja'ah. Yuk, 20 menit saja."]);
+    if (!$s) lh_json(['ok' => true, 'judul' => 'Langkah Hafidz', 'isi' => "Waktunya hafalan & muraja'ah. Yuk, 5 menit saja."]);
     lh_json(['ok' => true] + isi_pengingat((int) $s['member_id']));
   }
 

@@ -66,6 +66,6 @@ function isi_pengingat(int $memberId): array {
   return [
     'kirim' => true,
     'judul' => $totalJatuh ? "Waktunya muraja'ah 🌙" : 'Waktunya hafalan 🌙',
-    'isi' => implode(' · ', $bagian) . '. Yuk, 20 menit saja.',
+    'isi' => implode(' · ', $bagian) . '. Yuk, 5 menit saja.',
   ];
 }
