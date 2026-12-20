@@ -17,6 +17,14 @@ function lh_config(): array {
 }
 
 function cfg(string $k, $default = null) { $c = lh_config(); return $c[$k] ?? $default; }
+// Alamat utama aplikasi: pengaturan di Panel Admin > config. Subdomain lama otomatis diarahkan ke domain utama.
+function app_url(): string {
+  $s = trim((string) setting('app_url', ''));
+  if ($s !== '') return rtrim($s, '/');
+  $c = (string) cfg('app_url', 'https://langkahhafidz.id');
+  if (str_contains($c, 'langkahhafidz.autodigital.id')) return 'https://langkahhafidz.id';
+  return rtrim($c, '/');
+}
 
 // ---------- Database ----------
 function db(): PDO {

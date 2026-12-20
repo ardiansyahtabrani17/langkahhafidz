@@ -90,7 +90,7 @@ function scalev_beri_akses(array $o): string {
 }
 
 function scalev_kirim_sambutan(array $m, array $paket, bool $baru): void {
-  $url = rtrim((string) cfg('app_url', 'https://langkahhafidz.autodigital.id'), '/') . '/app/';
+  $url = app_url() . '/app/';
   $nama = $m['name'] ? ' ' . $m['name'] : '';
   $nPaket = ['juz30' => 'Hafalan Juz 30', 'juz29' => 'Hafalan Juz 1–29', 'keluarga' => 'Paket Keluarga (Mode Anak)'];
   $daftar = implode(', ', array_map(fn($p) => $nPaket[$p], $paket));
