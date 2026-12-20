@@ -470,3 +470,10 @@ body.hp-anak #btn-ganti-profil{display:none}
 .langkah-sambung{text-align:left;margin:8px 0 6px 20px;line-height:1.7}
 .kode-besar{font-size:44px;font-weight:800;letter-spacing:.12em;color:var(--hijau);background:#E6F2EC;border-radius:18px;padding:12px;margin:10px 0}
 .baris-profil{flex-wrap:wrap}
+
+/* v9: pilih juz di peta */
+.pilih-juz{flex-wrap:nowrap;overflow-x:auto;margin:14px -20px 4px;padding:0 20px 4px;scrollbar-width:none}
+.pilih-juz::-webkit-scrollbar{display:none}
+.pilih-juz button{flex:none}
+.pilih-juz button.on{background:var(--hijau);color:#fff}
+[hidden]{display:none!important}

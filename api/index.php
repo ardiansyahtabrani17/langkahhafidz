@@ -211,7 +211,7 @@ switch ("$method $route") {
   case 'POST hafalan/selesai': {
     $m = require_member(); $pid = profil_aktif($m); $b = body();
     $surah = (int) ($b['surah'] ?? 0); $langkah = (int) ($b['langkah'] ?? -1);
-    cek_surah($m, $surah); if ($langkah < 0 || $langkah > 60) fail('Langkah tidak dikenal.');
+    cek_surah($m, $surah); if ($langkah < 0 || $langkah > 400) fail('Langkah tidak dikenal.');
     $ragu = ($b['hasil'] ?? '') === 'ragu';
     $next = date('Y-m-d', strtotime('+' . JEDA_MURAJAAH[0] . ' day'));
     $ada = row('SELECT id FROM hafalan WHERE profile_id = ? AND surah = ? AND langkah = ?', [$pid, $surah, $langkah]);

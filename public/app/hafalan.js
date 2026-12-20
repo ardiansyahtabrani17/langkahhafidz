@@ -13,13 +13,26 @@
   const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-  let J30 = null, SURAT = null, state = null;
+  let J30 = null, SURAT = null, state = null, QI = null;
+  const SUR = {}; // data lengkap surat 1–77 yang sudah dimuat
   const angkaArab = n => Number(n).toLocaleString('ar-EG');
   const tglPendek = iso => { const d = new Date(iso + 'T00:00:00'); return `${HARI[d.getDay()]}, ${d.getDate()} ${BULAN[d.getMonth()]}`; };
   const fmtWaktu = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
+  // Juz 1–29: untuk profil dewasa dengan paket Upgrade 30 Juz (Mode Anak tetap Juz 30)
+  const punya29 = () => { const a = LH.saya && LH.saya(); return !!(a && a.plans && a.plans.juz1_29) && !document.body.classList.contains('mode-anak'); };
+  async function muatIndeks() {
+    if (!QI) { try { QI = await fetch('data/quran-index.json?v=1').then(r => r.json()); QI.byN = {}; QI.surat.forEach(s => QI.byN[s.n] = s); } catch { QI = null; } }
+    return QI;
+  }
+  async function muatSurat(n) {
+    if (n >= 78) return J30.surat.find(s => s.n === n);
+    if (!SUR[n]) SUR[n] = await fetch(`data/surat/${String(n).padStart(3, '0')}.json?v=1`).then(r => { if (!r.ok) throw new Error('gagal'); return r.json(); });
+    return SUR[n];
+  }
   async function data() {
     if (!J30) J30 = await fetch('data/juz30.json').then(r => r.json());
+    if (!QI && punya29()) await muatIndeks();
     return J30;
   }
   async function muatState() {
@@ -27,11 +40,30 @@
     if (r.status === 402 && LH.keluarModeAnak) { LH.keluarModeAnak(); }
     if (r.ok) { state = r; simpan.set('state_hafalan', r); }
     else if (!state) state = simpan.get('state_hafalan', { items: [], beruntun: 0, hari_ini: 0, tanggal: new Date().toISOString().slice(0, 10) });
+    if (!QI && state.items.some(x => x.surah < 78)) await muatIndeks();
     return state;
   }
   const hariIni = () => (state && state.tanggal) || new Date().toISOString().slice(0, 10);
   const item = (s, l) => state.items.find(x => x.surah === s && x.langkah === l);
-  const suratById = n => J30.surat.find(s => s.n === n);
+  const suratById = n => n >= 78 ? J30.surat.find(s => s.n === n)
+    : SUR[n] || (QI && QI.byN[n]) || { n, latin: 'Surat ' + n, ar: '', langkah: [], jumlah: 0 };
+  const fokusJuz = () => (punya29() && QI ? +simpan.get('juz_fokus', 30) : 30);
+  // Bagian surat di satu juz: [{su, l0, l1}]
+  const bagianJuz = j => (QI && QI.juz[j] || []).map(([n, l0, l1]) => ({ su: suratById(n), l0, l1 }));
+  function ringkasBagian(b) {
+    let hafal = 0, ulang = false, ay = 0, tot = 0;
+    for (let i = b.l0; i <= b.l1; i++) {
+      const [a, z] = b.su.langkah[i]; tot += z - a + 1;
+      const it = item(b.su.n, i); if (it) { hafal++; ay += z - a + 1; if (it.kurang || it.next < hariIni()) ulang = true; }
+    }
+    const n = b.l1 - b.l0 + 1;
+    return { status: hafal === 0 ? 'belum' : ulang ? 'ulang' : hafal === n ? 'lolos' : 'sedang', persen: Math.round(ay / tot * 100), hafal, ay, tot };
+  }
+  function ringkasJuz(j) {
+    let ay = 0, tot = 0, lolos = 0; const bs = bagianJuz(j);
+    for (const b of bs) { const r = ringkasBagian(b); ay += r.ay; tot += r.tot; if (r.status === 'lolos') lolos++; }
+    return { persen: tot ? Math.round(ay / tot * 100) : 0, lolos, jumlah: bs.length };
+  }
   const ayatLangkah = (su, idx) => { const [a, b] = su.langkah[idx]; return su.ayat.filter(x => x.n >= a && x.n <= b); };
 
   function ringkasan() {
@@ -56,6 +88,8 @@
     try { return ringkasan(); } finally { state = simpanState; }
   }
   function langkahBerikut() {
+    const j = fokusJuz();
+    if (j !== 30) for (const b of bagianJuz(j)) for (let i = b.l0; i <= b.l1; i++) if (!item(b.su.n, i)) return { su: b.su, idx: i };
     for (const su of J30.surat) for (let i = 0; i < su.langkah.length; i++) if (!item(su.n, i)) return { su, idx: i };
     return null;
   }
@@ -74,7 +108,7 @@
       $('#btn-mulai-sesi').disabled = false;
       $('#btn-mulai-sesi').onclick = () => mulaiSesi('hafal', next.su, next.idx);
     } else {
-      $('#sesi-info').textContent = 'Masya Allah, seluruh Juz 30 sudah dihafal. Jaga dengan muraja\'ah ya.';
+      $('#sesi-info').textContent = fokusJuz() === 30 ? 'Masya Allah, seluruh Juz 30 sudah dihafal. Jaga dengan muraja\'ah ya.' : 'Masya Allah, juz ini sudah dihafal. Pilih juz berikutnya di Peta Hafalan.';
       $('#btn-mulai-sesi').disabled = !due.length;
       $('#btn-mulai-sesi').onclick = () => due.length && mulaiMurajaah(due[0]);
     }
@@ -91,9 +125,10 @@
         if (b.hasAttribute('data-semua')) LH.bukaTab('setor'); else mulaiMurajaah(due[+b.dataset.i]);
       };
     }
-    $('#cincin-progres').style.setProperty('--p', r.persen);
-    $('#persen-progres').textContent = r.persen + '%';
-    $('#info-progres').textContent = `Juz 30 · ${r.lolos} dari 37 surat`;
+    const fj = fokusJuz(), rj = fj === 30 ? null : ringkasJuz(fj);
+    $('#cincin-progres').style.setProperty('--p', rj ? rj.persen : r.persen);
+    $('#persen-progres').textContent = (rj ? rj.persen : r.persen) + '%';
+    $('#info-progres').textContent = rj ? `Juz ${fj} · ${rj.lolos} dari ${rj.jumlah} bagian surat` : `Juz 30 · ${r.lolos} dari 37 surat`;
     $('#info-beruntun').textContent = `${state.beruntun} hari beruntun`;
     $('#api-beruntun').style.filter = state.beruntun ? '' : 'grayscale(1) opacity(.5)';
   };
@@ -106,6 +141,16 @@
     gambarPeta();
   };
   function gambarPeta() {
+    const pj = $('#pilih-juz'), j = fokusJuz();
+    pj.hidden = !(punya29() && QI);
+    if (!pj.hidden && !pj.dataset.siap) {
+      pj.innerHTML = [30, ...Array.from({ length: 29 }, (_, i) => i + 1)].map(x => `<button data-j="${x}">Juz ${x}</button>`).join('');
+      pj.dataset.siap = 1;
+    }
+    $$('#pilih-juz button').forEach(x => x.classList.toggle('on', +x.dataset.j === j));
+    $('#kartu-juz29').hidden = punya29() || filterPeta !== 'semua';
+    if (j !== 30) return gambarPetaJuz(j);
+    $('.judul-peta').textContent = 'Peta Hafalan Juz 30';
     const r = ringkasan();
     $('#peta-ringkas').textContent = `${r.persen}% · ${r.lolos} dari 37 surat lolos`;
     $('#peta-bilah').style.width = r.persen + '%';
@@ -120,8 +165,28 @@
           ${p.status === 'sedang' ? `<div class="bilah bilah-kecil"><i style="width:${p.persen}%"></i></div>` : ''}</div>
         <span class="ar nama-ar">${su.ar}</span></button>`;
     }).join('') || '<p class="catatan">Belum ada surat di kelompok ini.</p>';
-    $('#kartu-juz29').hidden = filterPeta !== 'semua';
   }
+  function gambarPetaJuz(j) {
+    $('.judul-peta').textContent = 'Peta Hafalan Juz ' + j;
+    const rj = ringkasJuz(j);
+    $('#peta-ringkas').textContent = `${rj.persen}% · ${rj.lolos} dari ${rj.jumlah} bagian surat lolos`;
+    $('#peta-bilah').style.width = rj.persen + '%';
+    const label = { belum: 'Belum', sedang: 'Sedang', lolos: 'Lolos', ulang: 'Perlu Ulang' };
+    const list = bagianJuz(j).map((b, k) => ({ b, k, r: ringkasBagian(b) })).filter(x => filterPeta === 'semua' || x.r.status === filterPeta);
+    $('#peta-daftar').innerHTML = list.map(({ b, k, r }) => {
+      const a = b.su.langkah[b.l0][0], z = b.su.langkah[b.l1][1], penuh = b.l0 === 0 && b.l1 === b.su.langkah.length - 1;
+      return `<button class="kartu-surat" data-bagian="${k}">
+        <span class="bintang8">${b.su.n}</span>
+        <div class="ks-isi"><strong>${esc(b.su.latin)}</strong>
+          <span>${penuh ? b.su.jumlah + ' ayat' : `Ayat ${a}–${z}`} · ${b.l1 - b.l0 + 1} bagian <em class="status s-${r.status}">${label[r.status]}${r.status === 'sedang' ? ' ' + r.persen + '%' : ''}</em></span>
+          ${r.status === 'sedang' ? `<div class="bilah bilah-kecil"><i style="width:${r.persen}%"></i></div>` : ''}</div>
+        <span class="ar nama-ar">${b.su.ar}</span></button>`;
+    }).join('') || '<p class="catatan">Belum ada bagian di kelompok ini.</p>';
+  }
+  $('#pilih-juz').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    simpan.set('juz_fokus', +b.dataset.j); gambarPeta();
+  });
   $('#peta-filter').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     filterPeta = b.dataset.f;
@@ -130,6 +195,12 @@
   });
   $('#peta-daftar').addEventListener('click', e => {
     const b = e.target.closest('.kartu-surat'); if (!b) return;
+    if (b.dataset.bagian !== undefined) {
+      const bg = bagianJuz(fokusJuz())[+b.dataset.bagian];
+      for (let i = bg.l0; i <= bg.l1; i++) if (!item(bg.su.n, i)) return mulaiSesi('hafal', bg.su, i);
+      const its = state.items.filter(x => x.surah === bg.su.n && x.langkah >= bg.l0 && x.langkah <= bg.l1).sort((a, c) => a.next < c.next ? -1 : 1);
+      return mulaiMurajaah(its[0]);
+    }
     const su = suratById(+b.dataset.n);
     const belum = su.langkah.findIndex((_, i) => !item(su.n, i));
     if (belum >= 0) return mulaiSesi('hafal', su, belum);
@@ -192,7 +263,11 @@
 
   // ================= SESI =================
   let S = null, timer = null;
-  function mulaiSesi(mode, su, idx) {
+  async function mulaiSesi(mode, su, idx, it) {
+    if (!su.ayat) {
+      toast('Memuat surat…');
+      try { su = await muatSurat(su.n); } catch { return toast('Surat belum bisa dimuat. Cek sambungan internet.'); }
+    }
     rek.tunggu = false;
     S = { mode, su, idx, ayat: ayatLangkah(su, idx), langkah: mode === 'hafal' ? 1 : 4, i: 0, ronde: 1, ulang: simpan.get('ulang', 3), mulai: Date.now(), rekaman: null, intip: new Set(), hasil: null, cek: null };
     $('#sesi-judul').textContent = (mode === 'hafal' ? 'Sesi Hafal · ' : 'Muraja\'ah · ') + labelLangkah(su, idx);
@@ -204,7 +279,7 @@
     gambarSesi();
     setTimeout(siapkanMesin, 300); // muat pemeriksa bacaan di latar belakang selama langkah Dengar–Ulang
   }
-  function mulaiMurajaah(it) { if (!it) return; mulaiSesi('murajaah', suratById(it.surah), it.langkah); S.item = it; gambarSesi(); }
+  async function mulaiMurajaah(it) { if (!it) return; await mulaiSesi('murajaah', suratById(it.surah), it.langkah); if (S) { S.item = it; gambarSesi(); } }
   const detikSesi = () => Math.floor((Date.now() - S.mulai) / 1000);
 
   $('#sesi-tutup').addEventListener('click', () => {
@@ -549,6 +624,7 @@
 
   async function ambilSurat(n) {
     if (n >= 78) { const s = suratById(n); return { n, ar: s.ar, latin: s.latin, ayat: s.ayat }; }
+    try { const s = await muatSurat(n); return { n, ar: s.ar, latin: s.latin, ayat: s.ayat }; } catch {}
     const kunci = 'surat_' + n;
     const ada = simpan.get(kunci); if (ada) return ada;
     const r = await fetch(`https://api.alquran.cloud/v1/surah/${n}/editions/quran-uthmani,id.indonesian`).then(r => r.json());
