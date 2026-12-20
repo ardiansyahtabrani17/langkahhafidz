@@ -445,7 +445,7 @@ switch ("$method $route") {
   case 'GET admin/settings': {
     require_admin();
     $keys = ['wa_mode', 'meta_wa_token', 'meta_wa_phone_id', 'meta_wa_template', 'meta_wa_lang', 'fonnte_token',
-             'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret', 'scalev_variant_juz30', 'scalev_variant_juz29', 'scalev_variant_keluarga', 'link_beli', 'link_keluarga', 'link_upgrade', 'app_url'];
+             'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret', 'scalev_variant_juz30', 'scalev_variant_juz29', 'scalev_variant_keluarga', 'link_beli', 'link_keluarga', 'link_upgrade', 'link_upgrade_keluarga', 'link_upgrade_keluarga', 'app_url'];
     $out = [];
     foreach ($keys as $k) {
       $v = (string) setting($k, '');
@@ -457,7 +457,7 @@ switch ("$method $route") {
   case 'POST admin/settings': {
     require_admin();
     $allowed = ['wa_mode', 'meta_wa_token', 'meta_wa_phone_id', 'meta_wa_template', 'meta_wa_lang', 'fonnte_token',
-                'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret', 'scalev_variant_juz30', 'scalev_variant_juz29', 'scalev_variant_keluarga', 'link_beli', 'link_keluarga', 'link_upgrade', 'app_url'];
+                'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret', 'scalev_variant_juz30', 'scalev_variant_juz29', 'scalev_variant_keluarga', 'link_beli', 'link_keluarga', 'link_upgrade', 'link_upgrade_keluarga', 'link_upgrade_keluarga', 'app_url'];
     foreach (body() as $k => $v) {
       if (!in_array($k, $allowed, true) || !is_scalar($v)) continue;
       $v = trim((string) $v);
@@ -510,7 +510,8 @@ switch ("$method $route") {
   case 'GET publik':
     lh_json(['ok' => true,
       'link_beli' => (string) (setting('link_beli', '') ?: 'https://shop.fitdad.id/langkah-hafidz'),
-      'link_keluarga' => (string) (setting('link_keluarga', '') ?: 'https://shop.fitdad.id/upgrade-langkah-hafidz-keluarga'),
+      // tombol di dalam aplikasi = link UPGRADE (pembeli Paket Pribadi menambah Mode Anak)
+      'link_keluarga' => (string) (setting('link_upgrade_keluarga', '') ?: 'https://shop.fitdad.id/upgrade-langkah-hafidz-keluarga'),
       'link_upgrade' => (string) (setting('link_upgrade', '') ?: 'https://shop.fitdad.id/upgrade-30-juz-langkah-hafidz'),
       'vapid' => vapid_keys()[0]]);
 
