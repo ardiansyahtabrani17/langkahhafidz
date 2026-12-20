@@ -15,7 +15,7 @@ return [
   // Email yang boleh masuk Panel Admin (kode masuk dikirim ke email ini).
   'admin_emails' => ['create@langkahhafidz.id'],
 
-  'app_url' => 'https://langkahhafidz.autodigital.id',
+  'app_url' => 'https://langkahhafidz.id',
   'mail_from' => 'create@langkahhafidz.id',
   'mail_from_name' => 'Langkah Hafidz',
 
