@@ -13,14 +13,14 @@ return [
   'app_secret' => '',
 
   // Email yang boleh masuk Panel Admin (kode masuk dikirim ke email ini).
-  'admin_emails' => ['create@langkahhafidz.autodigital.id'],
+  'admin_emails' => ['create@langkahhafidz.id'],
 
   'app_url' => 'https://langkahhafidz.autodigital.id',
-  'mail_from' => 'create@langkahhafidz.autodigital.id',
+  'mail_from' => 'create@langkahhafidz.id',
   'mail_from_name' => 'Langkah Hafidz',
 
   // Cadangan (lebih baik diisi lewat panel):
-  'smtp_host' => 'localhost', 'smtp_port' => 465, 'smtp_user' => 'create@langkahhafidz.autodigital.id', 'smtp_pass' => '',
+  'smtp_host' => 'localhost', 'smtp_port' => 465, 'smtp_user' => 'create@langkahhafidz.id', 'smtp_pass' => '',
   'wa_mode' => 'auto',          // meta | fonnte | auto
   'meta_wa_token' => '', 'meta_wa_phone_id' => '', 'meta_wa_template' => 'kode_masuk', 'meta_wa_lang' => 'id',
   'fonnte_token' => '',

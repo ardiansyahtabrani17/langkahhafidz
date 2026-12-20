@@ -85,7 +85,7 @@ function http_post(string $url, string $body, array $headers): array {
 // ================= EMAIL =================
 function email_send(string $to, string $subject, string $html, string $text, string $purpose = 'otp'): array {
   if (dev_outbox("EMAIL $to | $subject | $text")) { log_message('email', 'dev', $to, $purpose, true); return [true, null]; }
-  $from = setting('mail_from', 'create@langkahhafidz.autodigital.id');
+  $from = setting('mail_from', 'create@langkahhafidz.id');
   $fromName = setting('mail_from_name', 'Langkah Hafidz');
   $boundary = 'b' . bin2hex(random_bytes(8));
   $headers = [

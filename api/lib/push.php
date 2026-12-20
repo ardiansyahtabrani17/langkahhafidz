@@ -31,7 +31,7 @@ function vapid_jwt(string $endpoint, string $pem): string {
   $p = parse_url($endpoint);
   $aud = $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '');
   $h = b64u(json_encode(['typ' => 'JWT', 'alg' => 'ES256']));
-  $c = b64u(json_encode(['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => 'mailto:' . setting('mail_from', 'create@langkahhafidz.autodigital.id')]));
+  $c = b64u(json_encode(['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => 'mailto:' . setting('mail_from', 'create@langkahhafidz.id')]));
   openssl_sign("$h.$c", $der, openssl_pkey_get_private($pem), OPENSSL_ALGO_SHA256);
   return "$h.$c." . b64u(der_ke_raw($der));
 }
