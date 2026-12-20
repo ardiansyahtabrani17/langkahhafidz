@@ -1,6 +1,6 @@
 <?php
 // Migrasi otomatis: dijalankan saat koneksi DB pertama. Aman dijalankan berulang.
-const LH_SCHEMA_VERSION = 6;
+const LH_SCHEMA_VERSION = 7;
 
 function lh_migrate(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
@@ -187,6 +187,19 @@ function lh_migrate(PDO $pdo): void {
     ],
     6 => [
       "ALTER TABLE sessions ADD COLUMN ended VARCHAR(20) NULL",
+    ],
+    7 => [
+      "ALTER TABLE sessions ADD COLUMN profile_id INT UNSIGNED NULL",
+      "CREATE TABLE IF NOT EXISTS pair_codes (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        member_id INT UNSIGNED NOT NULL,
+        profile_id INT UNSIGNED NOT NULL,
+        code_hash CHAR(64) NOT NULL,
+        expires_at DATETIME NOT NULL,
+        used_at DATETIME NULL,
+        created_at DATETIME NOT NULL,
+        KEY ix_code (code_hash)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ],
   ];
   foreach ($steps as $v => $sqls) {

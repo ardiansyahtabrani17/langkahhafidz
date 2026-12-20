@@ -457,3 +457,16 @@ body.mode-anak .nav-bawah button.on{color:#E06A45}
 @keyframes denyut{50%{transform:scale(.96);opacity:.85}}
 
 .daftar-paket .pil-upgrade{background:#D4A24C;color:#1F2A2E;text-decoration:none;font-weight:800;padding:6px 12px;border-radius:99px;font-size:13px;white-space:nowrap}
+
+/* v9: HP anak */
+body.hp-anak #btn-ganti-profil{display:none}
+.tombol-anak-kode{margin-top:18px;background:none;border:0;color:var(--hijau);font:inherit;font-weight:700;font-size:15px;text-decoration:underline;cursor:pointer}
+#form-anak-kode{margin-top:12px;text-align:left}
+.input-kode{font-size:28px;letter-spacing:.2em;text-align:center;font-weight:800}
+.baris-hp{flex-basis:100%;display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 0 0 56px;font-size:13.5px}
+.hp-on{color:var(--hijau);font-weight:700}
+.link-kecil{background:none;border:0;color:var(--hijau);font:inherit;font-size:13.5px;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
+.kartu-sambung{text-align:center}
+.langkah-sambung{text-align:left;margin:8px 0 6px 20px;line-height:1.7}
+.kode-besar{font-size:44px;font-weight:800;letter-spacing:.12em;color:var(--hijau);background:#E6F2EC;border-radius:18px;padding:12px;margin:10px 0}
+.baris-profil{flex-wrap:wrap}

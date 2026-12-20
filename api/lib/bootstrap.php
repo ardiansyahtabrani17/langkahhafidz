@@ -116,12 +116,12 @@ function mask_email(string $e): string { [$u, $d] = explode('@', $e, 2); return 
 const LH_COOKIE = 'lh_sesi';
 const LH_ADMIN_COOKIE = 'lh_admin';
 
-function session_create(int $memberId, bool $admin = false, ?string $adminEmail = null): string {
+function session_create(int $memberId, bool $admin = false, ?string $adminEmail = null, ?int $profileId = null): string {
   $token = bin2hex(random_bytes(32));
   $days = $admin ? 7 : 400;
-  q('INSERT INTO sessions (member_id, admin_email, token_hash, is_admin, user_agent, ip, created_at, last_seen_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?)', [
+  q('INSERT INTO sessions (member_id, admin_email, token_hash, is_admin, user_agent, ip, created_at, last_seen_at, expires_at, profile_id) VALUES (?,?,?,?,?,?,?,?,?,?)', [
     $memberId ?: null, $adminEmail, hash('sha256', $token), $admin ? 1 : 0,
-    substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255), client_ip(), now(), now(), date('Y-m-d H:i:s', time() + $days * 86400),
+    substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255), client_ip(), now(), now(), date('Y-m-d H:i:s', time() + $days * 86400), $profileId,
   ]);
   setcookie($admin ? LH_ADMIN_COOKIE : LH_COOKIE, $token, [
     'expires' => time() + $days * 86400, 'path' => $admin ? '/' : '/', 'secure' => !empty($_SERVER['HTTPS']) || cfg('force_secure_cookie', true),
@@ -151,12 +151,19 @@ function session_destroy_current(bool $admin = false): void {
 function require_member(): array {
   $s = session_current(false);
   if (!$s) {
-    if (($GLOBALS['lh_sesi_berakhir'] ?? '') === 'perangkat_lain') fail('Akun ini baru saja dipakai masuk di HP lain, jadi HP ini otomatis keluar. Masuk lagi di sini kalau mau pindah kembali.', 401, ['alasan' => 'perangkat_lain']);
+    $akhir = $GLOBALS['lh_sesi_berakhir'] ?? '';
+    if ($akhir === 'perangkat_lain') fail('Akun ini baru saja dipakai masuk di HP lain, jadi HP ini otomatis keluar. Masuk lagi di sini kalau mau pindah kembali.', 401, ['alasan' => 'perangkat_lain']);
+    if ($akhir === 'anak_pindah') fail('Profil anak ini sudah disambungkan ke HP lain atau dilepas orang tua. Minta kode baru dari HP orang tua untuk menyambung lagi.', 401, ['alasan' => 'perangkat_lain']);
     fail('Silakan masuk dulu.', 401);
   }
   $m = row('SELECT * FROM members WHERE id = ?', [$s['member_id']]);
   if (!$m || $m['status'] !== 'active') fail('Akun tidak aktif.', 403);
+  $m['_hp_anak'] = $s['profile_id'] ? (int) $s['profile_id'] : 0;
   return $m;
+}
+// Fitur yang hanya boleh dibuka di HP orang tua
+function ortu_saja(array $m): void {
+  if (!empty($m['_hp_anak'])) fail('Menu ini hanya ada di HP orang tua.', 403);
 }
 function require_admin(): array {
   $s = session_current(true);

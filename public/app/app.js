@@ -28,7 +28,7 @@
     j.status = res.status;
     if (j.alasan === 'perangkat_lain' && !api.keluar) {
       api.keluar = true; anggota = null;
-      simpan.set('profil_aktif', 0); simpan.set('profil_info', null); document.body.classList.remove('mode-anak');
+      simpan.set('profil_aktif', 0); simpan.set('profil_info', null); simpan.set('hp_anak', 0); document.body.classList.remove('mode-anak', 'hp-anak'); aturNav();
       setTimeout(() => { bukaLogin(); toast(j.error, 6000); api.keluar = false; }, 0);
     }
     return j;
@@ -171,6 +171,32 @@
     toast('Alhamdulillah, berhasil masuk');
   }
 
+  // ---------- HP anak (tersambung lewat kode dari HP orang tua) ----------
+  function aturHpAnak(pid, profiles) {
+    if (pid) {
+      const p = (profiles || []).find(x => +x.id === +pid);
+      simpan.set('hp_anak', +pid); simpan.set('profil_aktif', +pid); if (p) simpan.set('profil_info', p);
+      document.body.classList.add('hp-anak', 'mode-anak'); aturNav();
+    } else if (simpan.get('hp_anak')) {
+      simpan.set('hp_anak', 0); simpan.set('profil_aktif', 0); simpan.set('profil_info', null);
+      document.body.classList.remove('hp-anak', 'mode-anak'); aturNav();
+    }
+  }
+  $('#btn-masuk-anak').addEventListener('click', () => { const f = $('#form-anak-kode'); f.hidden = !f.hidden; if (!f.hidden) $('#kode-anak').focus(); });
+  $('#kode-anak').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 6); e.target.value = d.length > 3 ? d.slice(0, 3) + ' ' + d.slice(3) : d; });
+  $('#form-anak-kode').addEventListener('submit', async e => {
+    e.preventDefault();
+    const kodeA = $('#kode-anak').value.replace(/\D/g, '');
+    if (kodeA.length !== 6) { $('#err-anak').textContent = 'Kodenya 6 angka ya.'; return; }
+    const b = $('#btn-anak-masuk'); b.disabled = true; b.textContent = 'Memeriksa…';
+    const r = await api('auth/anak', { kode: kodeA });
+    b.disabled = false; b.textContent = 'Masuk Mode Anak';
+    if (!r.ok) { $('#err-anak').textContent = r.error; return; }
+    anggota = r.member; simpan.set('onboarding', true);
+    aturHpAnak(r.hp_anak, [r.profil]);
+    bukaBeranda(); toast(`Assalamu'alaikum, ${r.profil.name}! 🌱`);
+  });
+
   // ---------- Beranda & tab ----------
   function bukaBeranda() {
     if (document.body.classList.contains('mode-anak') && window.LH && LH.taman) { tandaiTab('taman'); return LH.taman(); }
@@ -310,7 +336,7 @@
     const mulai = Date.now();
     const r = await api('me');
     await new Promise(res => setTimeout(res, Math.max(0, 900 - (Date.now() - mulai))));
-    if (r.ok) { anggota = r.member; bukaBeranda(); return; }
+    if (r.ok) { anggota = r.member; aturHpAnak(r.hp_anak, r.profiles); bukaBeranda(); return; }
     if (r.offline && simpan.get('pernah_masuk')) { bukaBeranda(); toast('Sedang offline'); return; }
     simpan.get('onboarding') ? bukaLogin() : tampil('onboarding');
   })();

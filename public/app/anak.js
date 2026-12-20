@@ -19,7 +19,9 @@
     LH.aturNav();
     LH.bukaBeranda();
   }
+  LH.pakaiProfil = pakaiProfil;
   if (info()) document.body.classList.add('mode-anak'), LH.aturNav();
+  if (simpan.get('hp_anak')) document.body.classList.add('hp-anak');
 
   // ================= TAMAN (beranda anak) =================
   LH.taman = async () => {
@@ -222,7 +224,8 @@
 
   LH.profilKeluarga = async (baruMasuk) => {
     LH.bukaIbadah('Profil Keluarga');
-    const r = await api('profil');
+    const [r, hp] = await Promise.all([api('profil'), api('profil/hp')]);
+    const tersambung = (hp.ok && hp.hp) || {};
     const isi = $('#ibadah-isi');
     if (!r.ok) { isi.innerHTML = `<p class="catatan">${esc(r.error || 'Gagal memuat')}</p>`; return; }
     if (!r.keluarga) { isi.innerHTML = kartuKunci(); return; }
@@ -235,6 +238,9 @@
           <span class="bs-isi"><strong>${esc(p.kind === 'anak' ? p.name : (LH.saya() && LH.saya().name) || 'Ayah/Bunda')}</strong><span class="redup">${p.kind === 'anak' ? 'Anak' + (p.umur ? ` · ${p.umur} th` : '') : 'Dewasa'}</span></span>
           ${p.kind === 'anak' ? `<button class="pil pil-kecil" data-ubah="${p.id}">Ubah</button>` : ''}
           <button class="pil pil-kecil pil-hijau" data-pakai="${p.id}">${(p.kind === 'anak' ? +p.id === aktif : !aktif) ? 'Dipakai' : 'Pakai'}</button>
+          ${p.kind === 'anak' ? `<div class="baris-hp">${tersambung[p.id]
+            ? `<span class="hp-on">📱 Tersambung ke HP ${esc(p.name)}</span><button class="link-kecil" data-lepas="${p.id}">Lepas</button>`
+            : `<button class="link-kecil" data-sambung="${p.id}">📱 Anak punya HP sendiri? Sambungkan HP-nya</button>`}</div>` : ''}
         </div>`).join('')}
       ${anak.length < 5 ? '<button class="tombol tombol-garis" id="tambah-anak">+ Tambah profil anak</button>' : ''}
       <div id="form-anak"></div>`;
@@ -243,9 +249,39 @@
       if (pk) { const p = r.profil.find(x => +x.id === +pk.dataset.pakai); pakaiProfil(p.kind === 'anak' ? p : null); toast(p.kind === 'anak' ? `Mode Anak: ${p.name}` : 'Mode Dewasa'); }
       if (ub) formAnak(r.profil.find(x => +x.id === +ub.dataset.ubah));
       if (e.target.id === 'tambah-anak') formAnak(null);
+      const sb = e.target.closest('[data-sambung]'), lp = e.target.closest('[data-lepas]');
+      if (sb) sambungHp(r.profil.find(x => +x.id === +sb.dataset.sambung));
+      if (lp && confirm('Lepas HP anak? HP itu akan keluar dari aplikasi. Hafalannya tetap tersimpan.')) api('profil/lepas', { profil: +lp.dataset.lepas }).then(x => { toast(x.ok ? 'HP anak dilepas' : x.error); LH.profilKeluarga(); });
     };
     if (baruMasuk && !anak.length) formAnak(null);
   };
+
+  async function sambungHp(p) {
+    const r = await api('profil/sambung', { profil: +p.id });
+    if (!r.ok) return toast(r.error);
+    const f = $('#form-anak');
+    let sisa = r.berlaku_menit * 60;
+    f.innerHTML = `<div class="kartu kartu-putih kartu-sambung">
+      <h3>Sambungkan HP ${esc(p.name)}</h3>
+      <ol class="langkah-sambung">
+        <li>Di HP anak, buka <b>langkahhafidz.id/app</b></li>
+        <li>Ketuk <b>"HP anak? Masuk pakai kode"</b></li>
+        <li>Ketik kode ini:</li>
+      </ol>
+      <div class="kode-besar">${r.kode.slice(0, 3)} ${r.kode.slice(3)}</div>
+      <p class="redup kecil" id="sisa-kode">Berlaku 10:00</p>
+      <p class="redup kecil">HP anak hanya bisa membuka Mode Anak milik ${esc(p.name)}. Setoran & bintangnya tetap masuk ke laporan di HP ini.</p>
+      <button class="tombol tombol-garis" id="selesai-sambung">Sudah tersambung</button>
+    </div>`;
+    f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    clearInterval(sambungHp.t);
+    sambungHp.t = setInterval(() => {
+      sisa--; const el = $('#sisa-kode'); if (!el) return clearInterval(sambungHp.t);
+      el.textContent = sisa > 0 ? `Berlaku ${Math.floor(sisa / 60)}:${String(sisa % 60).padStart(2, '0')}` : 'Kode kedaluwarsa. Ketuk "Sambungkan" lagi untuk kode baru.';
+      if (sisa <= 0) clearInterval(sambungHp.t);
+    }, 1000);
+    $('#selesai-sambung').onclick = () => { clearInterval(sambungHp.t); LH.profilKeluarga(); };
+  }
 
   function formAnak(p) {
     const f = $('#form-anak');

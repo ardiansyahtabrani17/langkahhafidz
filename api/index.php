@@ -59,6 +59,11 @@ function otp_check(string $purpose, string $ident, string $code): array {
 const JEDA_MURAJAAH = [1, 3, 7, 14, 30]; // hari, sesuai Metode 5 Langkah (Jaga)
 
 function profil_aktif(array $m, ?int $minta = null): int {
+  if (!empty($m['_hp_anak'])) {
+    // HP anak: selalu terkunci ke profil anak yang disambungkan
+    if (!$m['plan_family']) fail('Mode Anak ada di Paket Keluarga.', 402, ['locked' => 'keluarga']);
+    return (int) $m['_hp_anak'];
+  }
   $minta = $minta ?? (int) ($_SERVER['HTTP_X_PROFIL'] ?? 0);
   if ($minta > 0) {
     $p = row('SELECT id, kind FROM profiles WHERE id = ? AND member_id = ?', [$minta, $m['id']]);
@@ -156,7 +161,7 @@ switch ("$method $route") {
     $m = row('SELECT * FROM members WHERE id = ?', [$o['member_id']]);
     if (!$m || $m['status'] !== 'active') fail('Akun tidak aktif.', 403);
     // 1 akun = 1 perangkat: perangkat lain otomatis keluar
-    q("UPDATE sessions SET ended = 'perangkat_lain', expires_at = DATE_ADD(NOW(), INTERVAL 30 DAY) WHERE member_id = ? AND is_admin = 0 AND ended IS NULL", [$m['id']]);
+    q("UPDATE sessions SET ended = 'perangkat_lain', expires_at = DATE_ADD(NOW(), INTERVAL 30 DAY) WHERE member_id = ? AND is_admin = 0 AND profile_id IS NULL AND ended IS NULL", [$m['id']]);
     q('DELETE FROM push_subs WHERE member_id = ?', [$m['id']]);
     session_create((int) $m['id']);
     q('UPDATE members SET last_login_at = ? WHERE id = ?', [now(), $m['id']]);
@@ -168,12 +173,13 @@ switch ("$method $route") {
 
   case 'GET me': {
     $m = require_member();
-    $profiles = q('SELECT id, kind, name, avatar FROM profiles WHERE member_id = ? ORDER BY id', [$m['id']])->fetchAll();
-    lh_json(['ok' => true, 'member' => member_public($m), 'profiles' => $profiles]);
+    $profiles = q('SELECT id, kind, name, umur, avatar FROM profiles WHERE member_id = ? ORDER BY id', [$m['id']])->fetchAll();
+    if ($m['_hp_anak']) $profiles = array_values(array_filter($profiles, fn($p) => (int) $p['id'] === $m['_hp_anak']));
+    lh_json(['ok' => true, 'member' => member_public($m), 'profiles' => $profiles, 'hp_anak' => $m['_hp_anak'] ?: null]);
   }
 
   case 'POST me/mode': {
-    $m = require_member();
+    $m = require_member(); ortu_saja($m);
     $mode = body()['mode'] ?? '';
     if (!in_array($mode, ['dewasa', 'anak'], true)) fail('Mode tidak dikenal.');
     if ($mode === 'anak' && !$m['plan_family']) fail('Mode Anak ada di Paket Keluarga.', 402, ['locked' => 'keluarga']);
@@ -182,6 +188,7 @@ switch ("$method $route") {
   }
 
   case 'POST me/name': {
+    ortu_saja(require_member());
     $m = require_member();
     $name = trim(mb_substr((string) (body()['name'] ?? ''), 0, 60));
     if ($name === '') fail('Nama belum diisi.');
@@ -241,13 +248,13 @@ switch ("$method $route") {
 
   // ================= PROFIL KELUARGA =================
   case 'GET profil': {
-    $m = require_member(); profil_aktif($m, 0);
+    $m = require_member(); ortu_saja($m); profil_aktif($m, 0);
     lh_json(['ok' => true, 'keluarga' => (bool) $m['plan_family'],
       'profil' => q('SELECT id, kind, name, umur, avatar FROM profiles WHERE member_id = ? ORDER BY kind, id', [$m['id']])->fetchAll()]);
   }
 
   case 'POST profil/simpan': {
-    $m = require_member(); $b = body();
+    $m = require_member(); ortu_saja($m); $b = body();
     if (!$m['plan_family']) fail('Profil anak ada di Paket Keluarga.', 402, ['locked' => 'keluarga']);
     $nama = trim(mb_substr((string) ($b['nama'] ?? ''), 0, 40)); if ($nama === '') fail('Nama anak belum diisi.');
     $umur = isset($b['umur']) && $b['umur'] !== '' ? max(2, min(17, (int) $b['umur'])) : null;
@@ -265,16 +272,63 @@ switch ("$method $route") {
   }
 
   case 'POST profil/hapus': {
-    $m = require_member();
+    $m = require_member(); ortu_saja($m);
     $id = (int) (body()['id'] ?? 0);
     row("SELECT id FROM profiles WHERE id = ? AND member_id = ? AND kind = 'anak'", [$id, $m['id']]) ?: fail('Profil tidak ditemukan.');
+    q("UPDATE sessions SET ended = 'anak_pindah' WHERE profile_id = ? AND ended IS NULL", [$id]);
     foreach (['hafalan', 'aktivitas', 'setoran'] as $t) q("DELETE FROM $t WHERE profile_id = ?", [$id]);
     q('DELETE FROM profiles WHERE id = ?', [$id]);
     lh_json(['ok' => true]);
   }
 
+  // ---------- Sambungkan HP anak ----------
+  case 'GET profil/hp': {
+    $m = require_member(); ortu_saja($m);
+    $rows = q("SELECT profile_id, MAX(last_seen_at) t FROM sessions WHERE member_id = ? AND profile_id IS NOT NULL AND ended IS NULL AND expires_at > NOW() GROUP BY profile_id", [$m['id']])->fetchAll();
+    lh_json(['ok' => true, 'hp' => array_column($rows, 't', 'profile_id')]);
+  }
+
+  case 'POST profil/sambung': {
+    $m = require_member(); ortu_saja($m);
+    if (!$m['plan_family']) fail('HP anak ada di Paket Keluarga.', 402, ['locked' => 'keluarga']);
+    $pid = (int) (body()['profil'] ?? 0);
+    row("SELECT id FROM profiles WHERE id = ? AND member_id = ? AND kind = 'anak'", [$pid, $m['id']]) ?: fail('Profil anak tidak ditemukan.');
+    if (!rate_hit('sambung:' . $m['id'], 20, 3600)) fail('Terlalu sering membuat kode. Coba lagi nanti.', 429);
+    q('UPDATE pair_codes SET used_at = NOW() WHERE profile_id = ? AND used_at IS NULL', [$pid]);
+    do { $kode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT); }
+    while (row('SELECT id FROM pair_codes WHERE code_hash = ? AND used_at IS NULL AND expires_at > NOW()', [hash('sha256', $kode)]));
+    q('INSERT INTO pair_codes (member_id, profile_id, code_hash, expires_at, created_at) VALUES (?,?,?,?,?)',
+      [$m['id'], $pid, hash('sha256', $kode), date('Y-m-d H:i:s', time() + 600), now()]);
+    lh_json(['ok' => true, 'kode' => $kode, 'berlaku_menit' => 10]);
+  }
+
+  case 'POST profil/lepas': {
+    $m = require_member(); ortu_saja($m);
+    $pid = (int) (body()['profil'] ?? 0);
+    row("SELECT id FROM profiles WHERE id = ? AND member_id = ? AND kind = 'anak'", [$pid, $m['id']]) ?: fail('Profil anak tidak ditemukan.');
+    q("UPDATE sessions SET ended = 'anak_pindah' WHERE profile_id = ? AND ended IS NULL", [$pid]);
+    lh_json(['ok' => true]);
+  }
+
+  case 'POST auth/anak': {
+    $kode = preg_replace('/\D/', '', (string) (body()['kode'] ?? ''));
+    if (strlen($kode) !== 6) fail('Kode terdiri dari 6 angka.');
+    if (!rate_hit('anak:' . client_ip(), 15, 3600)) fail('Terlalu banyak percobaan. Coba lagi nanti.', 429);
+    $pc = row('SELECT * FROM pair_codes WHERE code_hash = ? AND used_at IS NULL AND expires_at > NOW() ORDER BY id DESC LIMIT 1', [hash('sha256', $kode)]);
+    if (!$pc) fail('Kodenya salah atau sudah kedaluwarsa. Minta kode baru dari HP orang tua.');
+    $m = row('SELECT * FROM members WHERE id = ?', [$pc['member_id']]);
+    $p = row("SELECT id, kind, name, umur, avatar FROM profiles WHERE id = ? AND member_id = ? AND kind = 'anak'", [$pc['profile_id'], $pc['member_id']]);
+    if (!$m || $m['status'] !== 'active' || !$m['plan_family'] || !$p) fail('Profil anak ini tidak bisa disambungkan.');
+    q('UPDATE pair_codes SET used_at = NOW() WHERE id = ?', [$pc['id']]);
+    // 1 HP per profil anak: HP lama profil ini otomatis keluar
+    q("UPDATE sessions SET ended = 'anak_pindah', expires_at = DATE_ADD(NOW(), INTERVAL 30 DAY) WHERE profile_id = ? AND ended IS NULL", [$p['id']]);
+    session_create((int) $m['id'], false, null, (int) $p['id']);
+    $m['_hp_anak'] = (int) $p['id'];
+    lh_json(['ok' => true, 'member' => member_public($m), 'profil' => $p, 'hp_anak' => (int) $p['id']]);
+  }
+
   case 'GET laporan': {
-    $m = require_member();
+    $m = require_member(); ortu_saja($m);
     $pid = profil_aktif($m, (int) ($_GET['profil'] ?? 0));
     $p = row('SELECT id, kind, name, umur, avatar FROM profiles WHERE id = ?', [$pid]);
     lh_json(['ok' => true, 'profil' => $p] + hafalan_state($pid) + [
