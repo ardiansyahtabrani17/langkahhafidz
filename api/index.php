@@ -155,6 +155,9 @@ switch ("$method $route") {
     $o = otp_check('member', $ident, $code);
     $m = row('SELECT * FROM members WHERE id = ?', [$o['member_id']]);
     if (!$m || $m['status'] !== 'active') fail('Akun tidak aktif.', 403);
+    // 1 akun = 1 perangkat: perangkat lain otomatis keluar
+    q("UPDATE sessions SET ended = 'perangkat_lain', expires_at = DATE_ADD(NOW(), INTERVAL 30 DAY) WHERE member_id = ? AND is_admin = 0 AND ended IS NULL", [$m['id']]);
+    q('DELETE FROM push_subs WHERE member_id = ?', [$m['id']]);
     session_create((int) $m['id']);
     q('UPDATE members SET last_login_at = ? WHERE id = ?', [now(), $m['id']]);
     if (!row('SELECT id FROM profiles WHERE member_id = ? LIMIT 1', [$m['id']])) {
@@ -505,7 +508,11 @@ switch ("$method $route") {
   }
 
   case 'GET publik':
-    lh_json(['ok' => true, 'link_beli' => (string) setting('link_beli', ''), 'link_keluarga' => (string) setting('link_keluarga', ''), 'link_upgrade' => (string) setting('link_upgrade', ''), 'vapid' => vapid_keys()[0]]);
+    lh_json(['ok' => true,
+      'link_beli' => (string) (setting('link_beli', '') ?: 'https://shop.fitdad.id/langkah-hafidz'),
+      'link_keluarga' => (string) (setting('link_keluarga', '') ?: 'https://shop.fitdad.id/upgrade-langkah-hafidz-keluarga'),
+      'link_upgrade' => (string) (setting('link_upgrade', '') ?: 'https://shop.fitdad.id/upgrade-30-juz-langkah-hafidz'),
+      'vapid' => vapid_keys()[0]]);
 
   case 'GET health':
     db();

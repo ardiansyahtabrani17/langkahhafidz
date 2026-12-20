@@ -281,7 +281,7 @@ button,input{font:inherit;color:inherit}
 .baris-tutup.sedang{background:#FFF3D6}
 .area-rekam{flex:none;display:flex;flex-direction:column;align-items:center;margin:4px 0 0}
 .tombol-mik{width:112px;height:112px;font-size:44px;margin:10px 0 2px}
-.tombol-mik[data-tunggu]{opacity:.45}
+.tombol-mik[data-tunggu]{opacity:.8}
 .tombol-mik:disabled{opacity:.6}
 .status-rekam{margin:12px 0 0;font-size:15px;text-align:center;min-height:22px}
 .ringkas-hasil{flex:none;display:flex;align-items:center;gap:14px;border-radius:var(--radius);padding:12px 14px}
@@ -451,3 +451,9 @@ body.mode-anak .nav-bawah button.on{color:#E06A45}
 .pilih-surat-anak{margin:0 -18px 12px;padding:0 18px}
 .pilih-surat-anak button.on{background:#E06A45}
 .progres-admin{margin-top:14px}
+/* v7: progres pemeriksa di tombol mikrofon */
+.tombol-mik .persen-mik{font-size:24px;font-weight:800;font-family:'Plus Jakarta Sans',sans-serif}
+.tombol-mik[data-tunggu]{animation:denyut 1.4s ease-in-out infinite}
+@keyframes denyut{50%{transform:scale(.96);opacity:.85}}
+
+.daftar-paket .pil-upgrade{background:#D4A24C;color:#1F2A2E;text-decoration:none;font-weight:800;padding:6px 12px;border-radius:99px;font-size:13px;white-space:nowrap}

@@ -26,7 +26,7 @@ function scalev_paket(array $produk): array {
     $adaPeta = $map['juz30'] || $map['juz29'] || $map['keluarga'];
     if ($adaPeta) continue; // pemetaan sudah diatur: produk lain diabaikan
     if (str_contains($nama, 'keluarga')) $paket['keluarga'] = true;
-    elseif (preg_match('/1\s*[-–]\s*29|29 juz|juz 1/', $nama)) $paket['juz29'] = true;
+    elseif (preg_match('/1\s*[-–]\s*29|29 juz|30 juz|juz 1\b/', $nama)) $paket['juz29'] = true;
     elseif (str_contains($nama, 'hafidz') || str_contains($nama, 'pribadi') || str_contains($nama, 'dewasa') || str_contains($nama, 'juz 30') || str_contains($nama, 'hafalan')) $paket['juz30'] = true;
   }
   // Upgrade & Paket Keluarga selalu menyertakan akses utama

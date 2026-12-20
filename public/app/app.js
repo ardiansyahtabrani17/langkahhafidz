@@ -2,8 +2,8 @@
   'use strict';
   const API = '../api/index.php?r=';
   // Link halaman jualan (diisi setelah halaman Scalev jadi di Tahap 5).
-  const LINK_BELI = '';
-  const LINK_KELUARGA = '';
+  const LINK_BELI = 'https://shop.fitdad.id/langkah-hafidz';
+  const LINK_KELUARGA = 'https://shop.fitdad.id/upgrade-langkah-hafidz-keluarga';
 
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -26,6 +26,11 @@
     let j = {};
     try { j = await res.json(); } catch { j = { ok: false, error: 'Server sedang bermasalah. Coba lagi sebentar.' }; }
     j.status = res.status;
+    if (j.alasan === 'perangkat_lain' && !api.keluar) {
+      api.keluar = true; anggota = null;
+      simpan.set('profil_aktif', 0); simpan.set('profil_info', null); document.body.classList.remove('mode-anak');
+      setTimeout(() => { bukaLogin(); toast(j.error, 6000); api.keluar = false; }, 0);
+    }
     return j;
   }
   function tampil(id) {
@@ -34,7 +39,7 @@
     window.scrollTo(0, 0);
   }
   let toastT;
-  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('tampil'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('tampil'), 2600); }
+  function toast(t, ms) { const el = $('#toast'); el.textContent = t; el.classList.add('tampil'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('tampil'), ms || 2600); }
 
   // ---------- Tanggal Masehi + Hijriah ----------
   function tanggalHariIni() {
@@ -206,8 +211,9 @@
     const a = anggota || {};
     $('#akun-info').innerHTML = [a.name && esc(a.name), a.phone && 'WA ' + esc(a.phone), a.email && esc(a.email)].filter(Boolean).join('<br>');
     const p = a.plans || {};
-    const baris = [['Hafalan Juz 30', p.juz30], ['Hafalan Juz 1–29', p.juz1_29], ['Paket Keluarga (Mode Anak)', p.keluarga]];
-    $('#daftar-paket').innerHTML = baris.map(([n, on]) => `<li>${n}<b class="${on ? 'aktif' : 'terkunci'}">${on ? 'Aktif' : '🔒 Terkunci'}</b></li>`).join('');
+    const baris = [['Hafalan Juz 30', p.juz30, ''], ['Hafalan 30 Juz (Juz 1–29)', p.juz1_29, link.upgrade], ['Paket Keluarga (Mode Anak)', p.keluarga, link.keluarga]];
+    $('#daftar-paket').innerHTML = baris.map(([n, on, url]) => `<li>${n}${on ? '<b class="aktif">Aktif</b>'
+      : (url && p.juz30 ? `<a class="pil pil-kecil pil-upgrade" href="${esc(url)}" target="_blank" rel="noopener">Upgrade →</a>` : '<b class="terkunci">🔒 Terkunci</b>')}</li>`).join('');
     $('#input-nama').value = a.name || '';
     tampil('lainnya');
     aturPengingat();
@@ -285,12 +291,13 @@
   // ---------- Lembar Mode Anak ----------
   $('#btn-pakai-dewasa').addEventListener('click', () => { $('#lembar-anak').hidden = true; pilihanMode = 'dewasa'; simpan.set('mode_pilihan', 'dewasa'); });
   $('#lembar-anak').addEventListener('click', e => { if (e.target.id === 'lembar-anak') $('#lembar-anak').hidden = true; });
-  const link = { beli: LINK_BELI, keluarga: LINK_KELUARGA, upgrade: '' };
+  const link = { beli: LINK_BELI, keluarga: LINK_KELUARGA, upgrade: 'https://shop.fitdad.id/upgrade-30-juz-langkah-hafidz' };
   $('#link-keluarga').addEventListener('click', e => { if (!link.keluarga) { e.preventDefault(); toast('Halaman Paket Keluarga sedang disiapkan'); } });
   $('#link-beli-wrap').hidden = true;
+  $('#link-keluarga').href = link.keluarga;
   api('publik').then(r => {
     if (!r.ok) return;
-    link.beli = r.link_beli || ''; link.keluarga = r.link_keluarga || ''; link.upgrade = r.link_upgrade || '';
+    link.beli = r.link_beli || link.beli; link.keluarga = r.link_keluarga || link.keluarga; link.upgrade = r.link_upgrade || link.upgrade;
     if (link.beli) { $('#link-beli').href = link.beli; $('#link-beli-wrap').hidden = false; }
     if (link.keluarga) $('#link-keluarga').href = link.keluarga;
   });

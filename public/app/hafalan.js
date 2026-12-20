@@ -193,6 +193,7 @@
   // ================= SESI =================
   let S = null, timer = null;
   function mulaiSesi(mode, su, idx) {
+    rek.tunggu = false;
     S = { mode, su, idx, ayat: ayatLangkah(su, idx), langkah: mode === 'hafal' ? 1 : 4, i: 0, ronde: 1, ulang: simpan.get('ulang', 3), mulai: Date.now(), rekaman: null, intip: new Set(), hasil: null, cek: null };
     $('#sesi-judul').textContent = (mode === 'hafal' ? 'Sesi Hafal · ' : 'Muraja\'ah · ') + labelLangkah(su, idx);
     $('#stepper').hidden = mode !== 'hafal';
@@ -201,6 +202,7 @@
     $('#sesi-waktu').textContent = '⏱ 00:00';
     tampil('sesi');
     gambarSesi();
+    setTimeout(siapkanMesin, 300); // muat pemeriksa bacaan di latar belakang selama langkah Dengar–Ulang
   }
   function mulaiMurajaah(it) { if (!it) return; mulaiSesi('murajaah', suratById(it.surah), it.langkah); S.item = it; gambarSesi(); }
   const detikSesi = () => Math.floor((Date.now() - S.mulai) / 1000);
@@ -210,6 +212,7 @@
     tutupSesi();
   });
   function tutupSesi() {
+    rek.tunggu = false;
     berhenti(); batalkanSetor();
     if (S && S.langkah < 5 && detikSesi() > 60) api('aktivitas', { detik: detikSesi() });
     clearInterval(timer); S = null;
@@ -350,14 +353,21 @@
         mesin.mod = await import(TILAWA_URL);
         mesin.tilawa = await mesin.mod.createTilawa({
           telemetry: false, tier: 'lite', wordVerifier: false,
-          onProgress: p => { mesin.persen = Math.round((p.fraction || 0) * 100); const el = $('#status-mesin'); if (el && !mesin.tilawa) el.textContent = `Menyiapkan pemeriksa bacaan… ${mesin.persen}% (sekali saja)`; },
+          onProgress: p => { mesin.persen = Math.max(mesin.persen, Math.min(99, Math.round((p.fraction || 0) * 100))); tampilProgresMesin(); },
         });
         simpan.set('mesin_siap', true);
       } catch (e) { mesin.gagal = e; mesin.janji = null; }
-      if (S && S.langkah === 4 && !rek.aktif) gambarSesi();
+      const tunggu = rek.tunggu; rek.tunggu = false;
+      if (S && S.langkah === 4 && !rek.aktif) { gambarSesi(); if (tunggu && mesin.tilawa) mulaiSetor(); }
       return mesin.tilawa;
     })();
     return mesin.janji;
+  }
+
+  function tampilProgresMesin() {
+    if (!rek.tunggu || mesin.tilawa) return;
+    const el = $('#status-mesin'); if (el) el.textContent = `Menyiapkan pemeriksa bacaan… ${mesin.persen}%. Begitu siap, langsung mulai mendengarkan.`;
+    const b = $('#btn-mik'); if (b) b.innerHTML = `<span class="persen-mik">${mesin.persen}%</span>`;
   }
 
   // Status setor: S.cek = null (belum) | { kata: Map, ringkas, lengkap, ... }
@@ -368,7 +378,7 @@
     if (S.cek) return gambarHasil(isi, bawah);
     const siap = !!mesin.tilawa;
     const statusMesin = mesin.gagal ? 'Pemeriksa bacaan belum bisa dimuat (cek internet). Kamu tetap bisa setor dan menilai sendiri.'
-      : siap ? 'Bacaanmu akan diperiksa otomatis di HP ini.' : `Menyiapkan pemeriksa bacaan… ${mesin.persen}% (sekali saja)`;
+      : (siap || !rek.tunggu) ? 'Bacaanmu akan diperiksa otomatis di HP ini.' : `Menyiapkan pemeriksa bacaan… ${mesin.persen}%. Begitu siap, langsung mulai mendengarkan.`;
     isi.innerHTML = `<p class="petunjuk">${rek.aktif ? 'Teruskan membaca dari ingatan…' : 'Ketuk mikrofon, lalu baca dari ingatan.'}</p>
       <div class="panel-gulir kartu-ayat daftar-ayat setor-kotak">
         <button class="pil pil-intip" id="intip-semua">👁 ${S.intipSemua ? 'Tutup ayat' : 'Intip ayat'}</button>
@@ -376,7 +386,7 @@
       </div>
       ${S.mode === 'murajaah' && !rek.aktif ? tombolDengar('Dengar dulu sekali') : ''}
       <div class="area-rekam">
-        <button class="tombol-mik ${rek.aktif ? 'merekam' : ''}" id="btn-mik" aria-label="${rek.aktif ? 'Selesai membaca' : 'Mulai membaca'}" ${!siap && !mesin.gagal && !rek.aktif ? 'data-tunggu' : ''}>${rek.aktif ? '■' : '🎙'}</button>
+        <button class="tombol-mik ${rek.aktif ? 'merekam' : ''}" id="btn-mik" aria-label="${rek.aktif ? 'Selesai membaca' : 'Mulai membaca'}" ${rek.tunggu && !siap && !mesin.gagal && !rek.aktif ? 'data-tunggu' : ''}>${rek.aktif ? '■' : (rek.tunggu && !siap && !mesin.gagal ? `<span class="persen-mik">${mesin.persen}%</span>` : '🎙')}</button>
         <p class="status-rekam" id="status-rekam">${rek.aktif ? '<i class="titik-merah"></i> Mendengarkan… ' + fmtWaktu(rek.detik) + ' · ketuk ■ kalau sudah selesai' : '<span id="status-mesin">' + statusMesin + '</span>'}</p>
       </div>`;
     bawah.innerHTML = mesin.gagal && !rek.aktif
@@ -394,7 +404,7 @@
     berhenti();
     if (!mesin.tilawa) {
       if (mesin.gagal) { siapkanMesin(); toast('Mencoba memuat pemeriksa lagi…'); return; }
-      toast('Tunggu sebentar, pemeriksa bacaan sedang disiapkan'); return;
+      if (!rek.tunggu) { rek.tunggu = true; siapkanMesin(); gambarSesi(); } return;
     }
     let prepared;
     try { prepared = mesin.mod.prepareMicrophone(); } catch {}

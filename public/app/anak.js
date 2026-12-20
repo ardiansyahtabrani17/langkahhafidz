@@ -217,7 +217,7 @@
     return `<div class="kartu kunci-keluarga"><img src="img/ilustrasi-anak.jpg" alt="">
       <h3>Mode Anak ada di Paket Keluarga</h3>
       <p>Anak menghafal ditemani Nuri: taman hafalan, bintang & lencana. Ayah/Bunda bisa melihat laporan perkembangannya. Tambah <b>Rp45.000</b> saja.</p>
-      ${l ? `<a class="tombol" href="${esc(l)}" target="_blank" rel="noopener">Lihat Paket Keluarga</a>` : '<p class="catatan">Halaman Paket Keluarga sedang disiapkan.</p>'}</div>`;
+      ${l ? `<a class="tombol" href="${esc(l)}" target="_blank" rel="noopener">Upgrade ke Paket Keluarga</a>` : '<p class="catatan">Halaman Paket Keluarga sedang disiapkan.</p>'}</div>`;
   }
 
   LH.profilKeluarga = async (baruMasuk) => {

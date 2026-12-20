@@ -134,6 +134,7 @@ function session_current(bool $admin = false): ?array {
   if (!preg_match('/^[a-f0-9]{64}$/', $tok)) return null;
   $s = row('SELECT * FROM sessions WHERE token_hash = ? AND is_admin = ? AND expires_at > ?', [hash('sha256', $tok), $admin ? 1 : 0, now()]);
   if (!$s) return null;
+  if (!empty($s['ended'])) { $GLOBALS['lh_sesi_berakhir'] = $s['ended']; return null; }
   if (strtotime($s['last_seen_at']) < time() - 3600) {
     // perpanjang otomatis (sesi anggota bertahan selama dipakai)
     $ext = $admin ? $s['expires_at'] : date('Y-m-d H:i:s', time() + 400 * 86400);
@@ -149,7 +150,10 @@ function session_destroy_current(bool $admin = false): void {
 }
 function require_member(): array {
   $s = session_current(false);
-  if (!$s) fail('Silakan masuk dulu.', 401);
+  if (!$s) {
+    if (($GLOBALS['lh_sesi_berakhir'] ?? '') === 'perangkat_lain') fail('Akun ini baru saja dipakai masuk di HP lain, jadi HP ini otomatis keluar. Masuk lagi di sini kalau mau pindah kembali.', 401, ['alasan' => 'perangkat_lain']);
+    fail('Silakan masuk dulu.', 401);
+  }
   $m = row('SELECT * FROM members WHERE id = ?', [$s['member_id']]);
   if (!$m || $m['status'] !== 'active') fail('Akun tidak aktif.', 403);
   return $m;
