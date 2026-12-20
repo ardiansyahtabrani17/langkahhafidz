@@ -49,6 +49,7 @@ label{display:block;font-weight:700;font-size:13px;margin-bottom:4px}.bantu{colo
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}.toast.on{opacity:1}
 h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
 @media(max-width:640px){.form{grid-template-columns:1fr}main{padding:16px}.sembunyi-hp{display:none}}
+.kode-admin{margin:12px 0;padding:14px;border:2px dashed #D4A24C;border-radius:12px;background:#FFF9EC}.kode-besar-admin{font-size:34px;font-weight:800;letter-spacing:4px;color:#0F5D4E;text-align:center}.kode-admin textarea{width:100%;font:13px/1.4 inherit;margin:8px 0;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -180,8 +181,9 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
     </div>
     <p class="redup kecil" id="m-info"></p>
     <div id="m-progres" class="progres-admin" hidden></div>
+    <div id="m-kode-hasil" class="kode-admin" hidden></div>
     <p class="err" id="m-err"></p>
-    <div class="kaki"><button type="button" class="tombol garis" id="m-keluarkan" hidden>Keluarkan dari semua HP</button><span style="flex:1"></span>
+    <div class="kaki"><button type="button" class="tombol garis" id="m-keluarkan" hidden>Keluarkan dari semua HP</button><button type="button" class="tombol garis" id="m-kode" hidden>Buat kode masuk</button><span style="flex:1"></span>
       <button type="button" class="tombol garis" id="m-batal">Batal</button><button class="tombol">Simpan</button></div>
   </form>
 </div>
@@ -264,12 +266,12 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
       f.plan_main.checked = m.plan_main == 1; f.plan_juz29.checked = m.plan_juz29 == 1; f.plan_family.checked = m.plan_family == 1; f.status.value = m.status;
       $('#m-info').textContent = `Sumber: ${m.source} · dibuat ${tgl(m.created_at)} · terakhir masuk ${tgl(m.last_login_at)}`;
     } else { f.plan_main.checked = true; $('#m-info').textContent = ''; }
-    $('#m-keluarkan').hidden = !m;
+    $('#m-keluarkan').hidden = !m; $('#m-kode').hidden = !m; $('#m-kode-hasil').hidden = true; $('#m-kode-hasil').innerHTML = '';
     $('#m-progres').hidden = !m; $('#m-progres').innerHTML = m ? '<p class="redup kecil">Memuat progres…</p>' : '';
     $('#modal').hidden = false; f.name.focus();
     if (m) muatProgres(m.id);
   }
-  const SURAT = {78:'An-Naba',79:"An-Nazi'at",80:"'Abasa",81:'At-Takwir',82:'Al-Infitar',83:'Al-Mutaffifin',84:'Al-Insyiqaq',85:'Al-Buruj',86:'At-Tariq',87:"Al-A'la",88:'Al-Gasyiyah',89:'Al-Fajr',90:'Al-Balad',91:'Asy-Syams',92:'Al-Lail',93:'Ad-Duha',94:'Asy-Syarh',95:'At-Tin',96:"Al-'Alaq",97:'Al-Qadr',98:'Al-Bayyinah',99:'Az-Zalzalah',100:"Al-'Adiyat",101:"Al-Qari'ah",102:'At-Takasur',103:"Al-'Asr",104:'Al-Humazah',105:'Al-Fil',106:'Quraisy',107:"Al-Ma'un",108:'Al-Kausar',109:'Al-Kafirun',110:'An-Nasr',111:'Al-Lahab',112:'Al-Ikhlas',113:'Al-Falaq',114:'An-Nas'};
+  const SURAT = {1:"Al-Fatihah",2:"Al-Baqarah",3:"Ali 'Imran",4:"An-Nisa'",5:"Al-Ma'idah",6:"Al-An'am",7:"Al-A'raf",8:"Al-Anfal",9:"At-Taubah",10:"Yunus",11:"Hud",12:"Yusuf",13:"Ar-Ra'd",14:"Ibrahim",15:"Al-Hijr",16:"An-Nahl",17:"Al-Isra'",18:"Al-Kahf",19:"Maryam",20:"Taha",21:"Al-Anbiya'",22:"Al-Hajj",23:"Al-Mu'minun",24:"An-Nur",25:"Al-Furqan",26:"Asy-Syu'ara'",27:"An-Naml",28:"Al-Qasas",29:"Al-'Ankabut",30:"Ar-Rum",31:"Luqman",32:"As-Sajdah",33:"Al-Ahzab",34:"Saba'",35:"Fatir",36:"Yasin",37:"As-Saffat",38:"Sad",39:"Az-Zumar",40:"Gafir",41:"Fussilat",42:"Asy-Syura",43:"Az-Zukhruf",44:"Ad-Dukhan",45:"Al-Jasiyah",46:"Al-Ahqaf",47:"Muhammad",48:"Al-Fath",49:"Al-Hujurat",50:"Qaf",51:"Az-Zariyat",52:"At-Tur",53:"An-Najm",54:"Al-Qamar",55:"Ar-Rahman",56:"Al-Waqi'ah",57:"Al-Hadid",58:"Al-Mujadilah",59:"Al-Hasyr",60:"Al-Mumtahanah",61:"As-Saff",62:"Al-Jumu'ah",63:"Al-Munafiqun",64:"At-Tagabun",65:"At-Talaq",66:"At-Tahrim",67:"Al-Mulk",68:"Al-Qalam",69:"Al-Haqqah",70:"Al-Ma'arij",71:"Nuh",72:"Al-Jinn",73:"Al-Muzzammil",74:"Al-Muddassir",75:"Al-Qiyamah",76:"Al-Insan",77:"Al-Mursalat",78:'An-Naba',79:"An-Nazi'at",80:"'Abasa",81:'At-Takwir',82:'Al-Infitar',83:'Al-Mutaffifin',84:'Al-Insyiqaq',85:'Al-Buruj',86:'At-Tariq',87:"Al-A'la",88:'Al-Gasyiyah',89:'Al-Fajr',90:'Al-Balad',91:'Asy-Syams',92:'Al-Lail',93:'Ad-Duha',94:'Asy-Syarh',95:'At-Tin',96:"Al-'Alaq",97:'Al-Qadr',98:'Al-Bayyinah',99:'Az-Zalzalah',100:"Al-'Adiyat",101:"Al-Qari'ah",102:'At-Takasur',103:"Al-'Asr",104:'Al-Humazah',105:'Al-Fil',106:'Quraisy',107:"Al-Ma'un",108:'Al-Kausar',109:'Al-Kafirun',110:'An-Nasr',111:'Al-Lahab',112:'Al-Ikhlas',113:'Al-Falaq',114:'An-Nas'};
   async function muatProgres(id) {
     const r = await api('admin/members/progres&id=' + id), el = $('#m-progres');
     if (+f.id.value !== id) return;
@@ -291,6 +293,18 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
     const r = await api('admin/members/save', d);
     if (!r.ok) { $('#m-err').textContent = r.error; return; }
     $('#modal').hidden = true; toast('Tersimpan'); muatAnggota();
+  };
+  $('#m-kode').onclick = async () => {
+    if (!confirm('Buat kode masuk untuk anggota ini? Kirimkan kodenya sendiri lewat WA pribadi. Kode lama dari admin (kalau ada) jadi tidak berlaku.')) return;
+    const r = await api('admin/members/kode', { id: +f.id.value });
+    if (!r.ok) { $('#m-err').textContent = r.error; return; }
+    const teks = `Assalamu'alaikum, ini kode masuk Langkah Hafidz Anda: ${r.kode}\n\nCara masuk:\n1. Buka ${r.link}\n2. Tulis ${r.masuk_dengan}, tekan Kirim Kode\n3. Masukkan kode di atas\n\nKode berlaku ${r.menit} menit dan hanya bisa dipakai sekali. Jangan bagikan ke orang lain ya.`;
+    const el = $('#m-kode-hasil'); el.hidden = false;
+    el.innerHTML = `<div class="kode-besar-admin">${r.kode.slice(0, 3)} ${r.kode.slice(3)}</div>
+      <p class="kecil">Berlaku ${r.menit} menit, sekali pakai. Kode ini tidak akan ditampilkan lagi.</p>
+      <textarea readonly rows="7">${esc(teks)}</textarea>
+      <button type="button" class="tombol kecil" id="m-salin">Salin pesan untuk WA</button>`;
+    $('#m-salin').onclick = () => navigator.clipboard.writeText(teks).then(() => toast('Pesan disalin'));
   };
   $('#m-keluarkan').onclick = async () => {
     if (!confirm('Keluarkan anggota ini dari semua HP? Dia perlu kode lagi untuk masuk.')) return;
@@ -339,7 +353,7 @@ h3{margin:18px 0 10px;font-size:15px;color:var(--hijau)}
   // ---- Log ----
   async function muatLog() {
     const r = await api('admin/logs'); if (!r.ok) return;
-    const untuk = { otp: 'Kode masuk', admin: 'Kode admin', test: 'Tes', sambutan: 'Sambutan pembeli' };
+    const untuk = { otp: 'Kode masuk', admin: 'Kode admin', test: 'Tes', sambutan: 'Sambutan pembeli', kode_admin: 'Kode masuk dibuat admin (kirim manual)' };
     $('#tabel-log').innerHTML = r.logs.map(l => `<tr><td>${tgl(l.created_at)}</td><td>${l.channel === 'wa' ? 'WhatsApp' : 'Email'} · ${esc(l.provider)}</td><td>${esc(l.channel === 'wa' ? hp(l.target) : l.target)}</td><td>${untuk[l.purpose] || esc(l.purpose)}</td>
       <td>${l.ok == 1 ? '<span class="pil ya">Terkirim</span>' : '<span class="pil mati">Gagal</span> <span class="kecil redup">' + esc(l.error) + '</span>'}</td></tr>`).join('')
       || '<tr><td colspan="5" class="redup">Belum ada pesan.</td></tr>';

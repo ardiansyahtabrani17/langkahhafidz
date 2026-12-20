@@ -117,6 +117,12 @@ function hafalan_state(int $pid): array {
   ];
 }
 
+// Kode masuk yang dibuat admin (dikirim manual oleh admin, mis. lewat WA pribadi)
+const KODE_ADMIN_TTL = 900; // 15 menit
+function kode_admin_aktif(int $memberId): ?array {
+  return row("SELECT * FROM otp_codes WHERE purpose = 'admin' AND identifier = ? AND used_at IS NULL AND expires_at > ? ORDER BY id DESC LIMIT 1", ['m:' . $memberId, now()]);
+}
+
 function parse_identifier(string $raw): array {
   $raw = trim($raw);
   if (str_contains($raw, '@')) { $e = norm_email($raw); if (!$e) fail('Alamat email belum benar.'); return ['email', $e]; }
@@ -135,6 +141,9 @@ switch ("$method $route") {
       ? 'Nomor ini belum terdaftar. Pakai nomor WhatsApp yang sama saat membeli, atau coba dengan email.'
       : 'Email ini belum terdaftar. Pakai email yang sama saat membeli, atau coba dengan nomor WhatsApp.', 404, ['not_member' => true]);
     if ($m['status'] !== 'active') fail('Akun ini sedang tidak aktif. Hubungi admin ya.', 403);
+    if ($ka = kode_admin_aktif((int) $m['id'])) {
+      lh_json(['ok' => true, 'sent_to' => [], 'kode_admin' => true, 'resend_in' => OTP_RESEND, 'expires_in' => max(0, strtotime($ka['expires_at']) - time())]);
+    }
     [$otpId, $code] = otp_issue('member', $ident, (int) $m['id'], null);
 
     $sent = []; $errors = [];
@@ -157,7 +166,8 @@ switch ("$method $route") {
     $code = preg_replace('/\D/', '', (string) (body()['code'] ?? ''));
     if (strlen($code) !== 6) fail('Kode terdiri dari 6 angka.');
     if (!rate_hit('verify:' . client_ip(), 40, 3600)) fail('Terlalu banyak percobaan. Coba lagi nanti.', 429);
-    $o = otp_check('member', $ident, $code);
+    $calon = row("SELECT id FROM members WHERE $type = ?", [$ident]);
+    $o = ($calon && kode_admin_aktif((int) $calon['id'])) ? otp_check('admin', 'm:' . $calon['id'], $code) : otp_check('member', $ident, $code);
     $m = row('SELECT * FROM members WHERE id = ?', [$o['member_id']]);
     if (!$m || $m['status'] !== 'active') fail('Akun tidak aktif.', 403);
     // 1 akun = 1 perangkat: perangkat lain otomatis keluar
@@ -470,6 +480,23 @@ switch ("$method $route") {
     lh_json(['ok' => true, 'id' => $id]);
   }
 
+
+  case 'POST admin/members/kode': {
+    $s = require_admin();
+    $m = row('SELECT * FROM members WHERE id = ?', [(int) (body()['id'] ?? 0)]) ?: fail('Anggota tidak ditemukan.');
+    if ($m['status'] !== 'active') fail('Akun ini diblokir. Aktifkan dulu sebelum membuat kode.');
+    if (!$m['phone'] && !$m['email']) fail('Anggota ini belum punya nomor WA atau email.');
+    $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    $ident = 'm:' . $m['id'];
+    q("UPDATE otp_codes SET used_at = ? WHERE purpose = 'admin' AND identifier = ? AND used_at IS NULL", [now(), $ident]);
+    q("INSERT INTO otp_codes (member_id, admin_email, purpose, identifier, code_hash, expires_at, ip, created_at, channels) VALUES (?,?,'admin',?,?,?,?,?,'manual')",
+      [$m['id'], $s['admin_email'], $ident, otp_hash($ident, $code), date('Y-m-d H:i:s', time() + KODE_ADMIN_TTL), client_ip(), now()]);
+    q('INSERT INTO message_log (channel, provider, target, purpose, ok, error, created_at) VALUES (?,?,?,?,?,?,?)',
+      [$m['phone'] ? 'wa' : 'email', 'manual oleh admin', $m['phone'] ?: $m['email'], 'kode_admin', 1, 'dibuat oleh ' . $s['admin_email'], now()]);
+    lh_json(['ok' => true, 'kode' => $code, 'menit' => KODE_ADMIN_TTL / 60,
+      'masuk_dengan' => $m['phone'] ? '0' . substr($m['phone'], 2) : $m['email'],
+      'link' => app_url() . '/app/']);
+  }
 
   case 'GET admin/members/progres': {
     require_admin();

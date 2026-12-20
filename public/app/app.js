@@ -92,7 +92,7 @@
       return;
     }
     identitas = v; simpan.set('ident', v);
-    bukaOtp(r.sent_to, r.resend_in);
+    bukaOtp(r.sent_to, r.resend_in, r.kode_admin);
   });
 
   // ---------- OTP ----------
@@ -106,10 +106,10 @@
     $('#btn-masuk').disabled = kode.length !== 6;
     $('#otp-input').value = kode;
   }
-  function bukaOtp(tujuan, jeda) {
+  function bukaOtp(tujuan, jeda, dariAdmin) {
     kode = ''; gambarOtp();
     $('#err-otp').textContent = '';
-    $('#otp-tujuan').innerHTML = tujuan && tujuan.length
+    $('#otp-tujuan').innerHTML = dariAdmin ? 'Masukkan <strong>kode 6 angka dari admin</strong> Langkah Hafidz.' : tujuan && tujuan.length
       ? 'Kode 6 angka sudah kami kirim ke<br><strong>' + tujuan.map(esc).join('</strong> dan <strong>') + '</strong>'
       : 'Masukkan kode 6 angka yang sudah kami kirim.';
     hitungMundur(jeda || 60);
