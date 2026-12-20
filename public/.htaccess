@@ -11,6 +11,8 @@ RewriteCond %{HTTPS} off
 RewriteCond %{HTTP_HOST} ^langkahhafidz\.id$ [NC]
 RewriteCond %{REQUEST_URI} !^/\.well-known/
 RewriteRule ^(.*)$ https://langkahhafidz.id/$1 [R=301,L]
+# Halaman depan -> landing page (aplikasi tetap di /app/)
+RewriteRule ^(index\.html)?$ https://shop.fitdad.id/langkah-hafidz [R=302,L]
 </IfModule>
 
 # BEGIN cPanel-generated php ini directives, do not edit
