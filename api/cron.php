@@ -7,6 +7,8 @@ date_default_timezone_set('Asia/Jakarta');
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/channels.php';
 require __DIR__ . '/lib/push.php';
+require __DIR__ . '/lib/scalev.php';
+require __DIR__ . '/lib/followup.php';
 
 $sekarang = date('H:i');
 $mulai = date('H:i', time() - 15 * 60);
@@ -25,4 +27,6 @@ foreach ($subs as $s) {
 }
 q("INSERT INTO settings (k, v, updated_at) VALUES ('cron_terakhir', ?, NOW()) ON DUPLICATE KEY UPDATE v = VALUES(v), updated_at = NOW()",
   [date('Y-m-d H:i:s') . " · terkirim $terkirim · dilewati $dilewati · mati $mati"]);
-echo "ok $terkirim/$dilewati/$mati\n";
+$fu = fu_cron();
+setting_set('followup_cron_terakhir', date('Y-m-d H:i:s') . ' · terkirim ' . $fu['terkirim'] . ' · batal ' . $fu['batal'] . ' · gagal ' . $fu['gagal']);
+echo "ok $terkirim/$dilewati/$mati fu " . json_encode($fu) . "\n";

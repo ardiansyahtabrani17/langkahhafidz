@@ -1,6 +1,6 @@
 <?php
 // Migrasi otomatis: dijalankan saat koneksi DB pertama. Aman dijalankan berulang.
-const LH_SCHEMA_VERSION = 7;
+const LH_SCHEMA_VERSION = 8;
 
 function lh_migrate(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS settings (
@@ -199,6 +199,21 @@ function lh_migrate(PDO $pdo): void {
         used_at DATETIME NULL,
         created_at DATETIME NOT NULL,
         KEY ix_code (code_hash)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ],
+    8 => [
+      "ALTER TABLE scalev_orders ADD COLUMN payment_method VARCHAR(40) NULL, ADD COLUMN epayment_link VARCHAR(300) NULL, ADD COLUMN order_link VARCHAR(300) NULL, ADD COLUMN total DECIMAL(12,2) NULL, ADD COLUMN total_label VARCHAR(40) NULL, ADD COLUMN order_created_at DATETIME NULL",
+      "CREATE TABLE IF NOT EXISTS followups (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        order_id VARCHAR(80) NOT NULL,
+        step TINYINT UNSIGNED NOT NULL,
+        due_at DATETIME NOT NULL,
+        status VARCHAR(12) NOT NULL DEFAULT 'pending',
+        sent_at DATETIME NULL,
+        catatan VARCHAR(255) NULL,
+        created_at DATETIME NOT NULL,
+        UNIQUE KEY uq_step (order_id, step),
+        KEY ix_due (status, due_at)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ],
   ];

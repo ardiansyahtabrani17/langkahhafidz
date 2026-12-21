@@ -40,9 +40,10 @@ function scalev_simpan_order(array $d): array {
   $o = row('SELECT * FROM scalev_orders WHERE id = ?', [$id]) ?: [];
   $addr = $d['destination_address'] ?? [];
   $cust = $d['customer'] ?? [];
-  $nama = $addr['name'] ?? $cust['name'] ?? $o['name'] ?? null;
-  $phone = norm_phone((string) ($addr['phone'] ?? $cust['phone'] ?? '')) ?: ($o['phone'] ?? null);
-  $email = norm_email((string) ($addr['email'] ?? $cust['email'] ?? '')) ?: ($o['email'] ?? null);
+  $mv = is_array($d['message_variables'] ?? null) ? $d['message_variables'] : [];
+  $nama = ($addr['name'] ?? '') ?: (($cust['name'] ?? '') ?: (($mv['name'] ?? '') ?: ($o['name'] ?? null)));
+  $phone = norm_phone((string) (($addr['phone'] ?? '') ?: (($cust['phone'] ?? '') ?: ($mv['phone'] ?? '')))) ?: ($o['phone'] ?? null);
+  $email = norm_email((string) (($addr['email'] ?? '') ?: (($cust['email'] ?? '') ?: ($mv['email'] ?? '')))) ?: ($o['email'] ?? null);
   $produk = $o ? json_decode($o['produk'] ?? '[]', true) : [];
   if (!empty($d['orderlines'])) {
     $produk = array_map(fn($l) => ['variant' => $l['variant_unique_id'] ?? '', 'nama' => $l['product_name'] ?? ''], $d['orderlines']);
@@ -52,8 +53,19 @@ function scalev_simpan_order(array $d): array {
     'produk' => json_encode($produk, JSON_UNESCAPED_UNICODE), 'payment_status' => $d['payment_status'] ?? ($o['payment_status'] ?? null),
     'status' => $d['status'] ?? ($o['status'] ?? null),
   ];
-  if ($o) q('UPDATE scalev_orders SET order_code=?, name=?, phone=?, email=?, produk=?, payment_status=?, status=?, updated_at=? WHERE id=?', [...array_values($vals), now(), $id]);
-  else q('INSERT INTO scalev_orders (order_code, name, phone, email, produk, payment_status, status, updated_at, created_at, id) VALUES (?,?,?,?,?,?,?,?,?,?)', [...array_values($vals), now(), now(), $id]);
+  // Data pembayaran untuk follow-up (jangan timpa nilai yang sudah ada dengan kosong)
+  $dibuat = $d['created_at'] ?? $d['draft_time'] ?? null;
+  $vals += [
+    'payment_method' => ($d['payment_method'] ?? '') ?: ($o['payment_method'] ?? null),
+    'epayment_link' => ($mv['epayment_link'] ?? '') ?: ($o['epayment_link'] ?? null),
+    'order_link' => ($mv['order_link'] ?? '') ?: ($o['order_link'] ?? null),
+    'total' => isset($d['gross_revenue']) ? (float) $d['gross_revenue'] : ($o['total'] ?? null),
+    'total_label' => ($mv['gross_revenue'] ?? '') ?: ($o['total_label'] ?? null),
+    'order_created_at' => $o['order_created_at'] ?? ($dibuat && strtotime($dibuat) ? date('Y-m-d H:i:s', strtotime($dibuat)) : null),
+  ];
+  $kol = array_keys($vals);
+  if ($o) q('UPDATE scalev_orders SET ' . implode('=?, ', $kol) . '=?, updated_at=? WHERE id=?', [...array_values($vals), now(), $id]);
+  else q('INSERT INTO scalev_orders (' . implode(', ', $kol) . ', updated_at, created_at, id) VALUES (' . str_repeat('?,', count($kol)) . '?,?,?)', [...array_values($vals), now(), now(), $id]);
   return row('SELECT * FROM scalev_orders WHERE id = ?', [$id]);
 }
 
@@ -127,6 +139,10 @@ function scalev_webhook(): void {
   if (in_array($event, ['order.created', 'order.updated', 'order.epayment_created', 'order.payment_status_changed', 'payment.received', 'order.status_changed'], true)) {
     $o = scalev_simpan_order($d);
     $hasil = $o ? scalev_beri_akses($o) : 'tanpa id';
+    if ($o && in_array($event, ['order.created', 'order.epayment_created', 'order.updated'], true)) {
+      try { fu_proses(row('SELECT * FROM scalev_orders WHERE id = ?', [$o['id']]), $event); }
+      catch (Throwable $e) { error_log('[langkahhafidz] followup: ' . $e->getMessage()); }
+    }
   } elseif ($event === 'payment.failed') {
     $o = scalev_simpan_order($d); $hasil = 'pembayaran bermasalah (conflict)';
   }

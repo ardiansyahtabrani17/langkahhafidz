@@ -4,6 +4,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/channels.php';
 require __DIR__ . '/lib/scalev.php';
 require __DIR__ . '/lib/push.php';
+require __DIR__ . '/lib/followup.php';
 
 date_default_timezone_set('Asia/Jakarta');
 header('X-Content-Type-Options: nosniff');
@@ -526,7 +527,7 @@ switch ("$method $route") {
   case 'GET admin/settings': {
     require_admin();
     $keys = ['wa_mode', 'meta_wa_token', 'meta_wa_phone_id', 'meta_wa_template', 'meta_wa_lang', 'fonnte_token',
-             'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret', 'scalev_variant_juz30', 'scalev_variant_juz29', 'scalev_variant_keluarga', 'link_beli', 'link_keluarga', 'link_upgrade', 'link_upgrade_keluarga', 'link_upgrade_keluarga', 'app_url'];
+             'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret', 'scalev_variant_juz30', 'scalev_variant_juz29', 'scalev_variant_keluarga', 'link_beli', 'link_keluarga', 'link_upgrade', 'link_upgrade_keluarga', 'app_url', 'followup_aktif'];
     $out = [];
     foreach ($keys as $k) {
       $v = (string) setting($k, '');
@@ -538,7 +539,7 @@ switch ("$method $route") {
   case 'POST admin/settings': {
     require_admin();
     $allowed = ['wa_mode', 'meta_wa_token', 'meta_wa_phone_id', 'meta_wa_template', 'meta_wa_lang', 'fonnte_token',
-                'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret', 'scalev_variant_juz30', 'scalev_variant_juz29', 'scalev_variant_keluarga', 'link_beli', 'link_keluarga', 'link_upgrade', 'link_upgrade_keluarga', 'link_upgrade_keluarga', 'app_url'];
+                'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'scalev_webhook_secret', 'scalev_variant_juz30', 'scalev_variant_juz29', 'scalev_variant_keluarga', 'link_beli', 'link_keluarga', 'link_upgrade', 'link_upgrade_keluarga', 'app_url', 'followup_aktif'];
     foreach (body() as $k => $v) {
       if (!in_array($k, $allowed, true) || !is_scalar($v)) continue;
       $v = trim((string) $v);
@@ -578,6 +579,7 @@ switch ("$method $route") {
     lh_json(['ok' => true,
       'orders' => q('SELECT id, order_code, name, phone, email, produk, paket, payment_status, status, member_id, granted_at, catatan, created_at FROM scalev_orders ORDER BY created_at DESC LIMIT 200')->fetchAll(),
       'events' => q('SELECT event, order_ref, hasil, received_at FROM scalev_events ORDER BY received_at DESC LIMIT 50')->fetchAll(),
+      'followups' => q('SELECT f.order_id, o.order_code, f.step, f.due_at, f.status, f.sent_at, f.catatan FROM followups f LEFT JOIN scalev_orders o ON o.id = f.order_id ORDER BY f.id DESC LIMIT 100')->fetchAll(),
       'webhook_url' => app_url() . '/api/index.php?r=webhook/scalev']);
   }
 
