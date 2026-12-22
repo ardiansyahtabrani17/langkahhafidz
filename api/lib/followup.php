@@ -11,7 +11,10 @@ function fu_aktif(): bool { return (string) setting('followup_aktif', '1') !== '
 function fu_jenis(array $o): ?string {
   $produk = json_decode($o['produk'] ?? '[]', true) ?: [];
   if (!$produk || !scalev_paket($produk)) return null;
-  foreach ($produk as $p) if (str_contains(strtolower($p['nama'] ?? ''), 'upgrade')) return null; // upgrade tidak di-follow-up
+  // Pesanan yang isinya HANYA upgrade tidak di-follow-up. Paket Pribadi + order bump upgrade keluarga tetap di-follow-up.
+  $utama = false;
+  foreach ($produk as $p) if (!str_contains(strtolower($p['nama'] ?? ''), 'upgrade') && scalev_paket([$p])) $utama = true;
+  if (!$utama) return null;
   return in_array('keluarga', scalev_paket($produk), true) ? 'keluarga' : 'pribadi';
 }
 
